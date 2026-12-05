@@ -6,7 +6,10 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use crate::{AudioFormat, Container, MediaChoice, MediaError, MediaEvent, MediaFormat, MediaInfo, PlaylistEntry, Stage};
+use crate::{
+    AudioFormat, Container, MediaChoice, MediaError, MediaEvent, MediaFormat, MediaInfo,
+    PlaylistEntry, Stage,
+};
 
 /// yt-dlp progress line: numbers first, format id last (it may contain anything). NA = unknown.
 pub const DL_TEMPLATE: &str = "download:DMP %(progress.downloaded_bytes)s %(progress.total_bytes)s \
@@ -17,7 +20,8 @@ pub const FILE_PRINT: &str = "after_move:DMFILE %(filepath)s";
 // ---------- yt-dlp -J ----------
 
 pub fn parse_info(json: &str, url: &str) -> Result<MediaInfo, MediaError> {
-    let v: Value = serde_json::from_str(json).map_err(|e| MediaError::Failed(format!("yt-dlp gave unreadable output: {e}")))?;
+    let v: Value = serde_json::from_str(json)
+        .map_err(|e| MediaError::Failed(format!("yt-dlp gave unreadable output: {e}")))?;
     if v["is_live"] == true || v["live_status"] == "is_live" {
         return Err(MediaError::Live);
     }
@@ -29,7 +33,10 @@ pub fn parse_info(json: &str, url: &str) -> Result<MediaInfo, MediaError> {
             .iter()
             .filter_map(|e| {
                 let url = e["url"].as_str().or(e["webpage_url"].as_str())?.to_string();
-                Some(PlaylistEntry { title: e["title"].as_str().unwrap_or(&url).to_string(), url })
+                Some(PlaylistEntry {
+                    title: e["title"].as_str().unwrap_or(&url).to_string(),
+                    url,
+                })
             })
             .collect(),
         _ => vec![],
@@ -54,25 +61,55 @@ pub fn parse_info(json: &str, url: &str) -> Result<MediaInfo, MediaError> {
 /// One choice per distinct height, best first; label/size describe what `-S res,fps,vcodec:h264` picks.
 fn video_formats(formats: &[&Value], duration: Option<f64>) -> Vec<MediaFormat> {
     let is_video = |f: &&&Value| f["vcodec"] != "none" && f["height"].as_u64().is_some();
-    let heights: BTreeSet<u64> = formats.iter().filter(is_video).filter_map(|f| f["height"].as_u64()).collect();
+    let heights: BTreeSet<u64> = formats
+        .iter()
+        .filter(is_video)
+        .filter_map(|f| f["height"].as_u64())
+        .collect();
     let best_audio = formats
         .iter()
         .filter(|f| f["vcodec"] == "none" && f["acodec"].as_str().is_some_and(|a| a != "none"))
-        .max_by_key(|f| (f["acodec"].as_str().is_some_and(|a| a.starts_with("mp4a")), num(f, "abr").or(num(f, "tbr")).unwrap_or(0.0) as u64));
+        .max_by_key(|f| {
+            (
+                f["acodec"].as_str().is_some_and(|a| a.starts_with("mp4a")),
+                num(f, "abr").or(num(f, "tbr")).unwrap_or(0.0) as u64,
+            )
+        });
     if heights.is_empty() && formats.iter().any(|f| f["vcodec"] != "none") {
         // direct links often carry no height/codec: still offer the one video there is
-        return vec![MediaFormat { selector: "bv*+ba/b".into(), label: "Best available".into(), height: None, vcodec: None, fps: None, approx_size: None }];
+        return vec![MediaFormat {
+            selector: "bv*+ba/b".into(),
+            label: "Best available".into(),
+            height: None,
+            vcodec: None,
+            fps: None,
+            approx_size: None,
+        }];
     }
     heights
         .into_iter()
         .rev()
         .filter_map(|h| {
-            let f = formats.iter().filter(is_video).filter(|f| f["height"].as_u64() == Some(h)).max_by_key(|f| {
-                (num(f, "fps").unwrap_or(0.0) as u64, f["vcodec"].as_str().is_some_and(|c| codec_name(c) == "H.264"), num(f, "tbr").unwrap_or(0.0) as u64)
-            })?;
+            let f = formats
+                .iter()
+                .filter(is_video)
+                .filter(|f| f["height"].as_u64() == Some(h))
+                .max_by_key(|f| {
+                    (
+                        num(f, "fps").unwrap_or(0.0) as u64,
+                        f["vcodec"]
+                            .as_str()
+                            .is_some_and(|c| codec_name(c) == "H.264"),
+                        num(f, "tbr").unwrap_or(0.0) as u64,
+                    )
+                })?;
             let vcodec = f["vcodec"].as_str().map(codec_name);
             let fps = num(f, "fps").map(|x| x as f32);
-            let audio = if f["acodec"] == "none" { best_audio.map(|a| size(a, duration)) } else { Some(Some(0)) };
+            let audio = if f["acodec"] == "none" {
+                best_audio.map(|a| size(a, duration))
+            } else {
+                Some(Some(0))
+            };
             let approx_size = match (size(f, duration), audio) {
                 (Some(v), Some(Some(a))) => Some(v + a),
                 (Some(v), None) => Some(v), // site has no separate audio: the video stream is all there is
@@ -85,7 +122,14 @@ fn video_formats(formats: &[&Value], duration: Option<f64>) -> Vec<MediaFormat> 
             if let Some(r) = fps.filter(|r| *r > 30.5) {
                 label += &format!(" {}fps", r.round());
             }
-            Some(MediaFormat { selector: format!("bv*[height<={h}]+ba/b[height<={h}]"), label, height: Some(h as u32), vcodec, fps, approx_size })
+            Some(MediaFormat {
+                selector: format!("bv*[height<={h}]+ba/b[height<={h}]"),
+                label,
+                height: Some(h as u32),
+                vcodec,
+                fps,
+                approx_size,
+            })
         })
         .collect()
 }
@@ -95,11 +139,18 @@ fn num(f: &Value, key: &str) -> Option<f64> {
 }
 
 fn size(f: &Value, duration: Option<f64>) -> Option<u64> {
-    f["filesize"].as_u64().or(f["filesize_approx"].as_u64()).or_else(|| Some((duration? * num(f, "tbr")? * 125.0) as u64)) // tbr is kbit/s
+    f["filesize"]
+        .as_u64()
+        .or(f["filesize_approx"].as_u64())
+        .or_else(|| Some((duration? * num(f, "tbr")? * 125.0) as u64)) // tbr is kbit/s
 }
 
 fn codec_name(vcodec: &str) -> String {
-    let base = vcodec.split('.').next().unwrap_or_default().to_ascii_lowercase();
+    let base = vcodec
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     match base.as_str() {
         "avc1" | "avc3" | "h264" => "H.264",
         "hev1" | "hvc1" | "h265" | "hevc" => "H.265",
@@ -115,24 +166,76 @@ fn codec_name(vcodec: &str) -> String {
 
 /// (substrings of yt-dlp's error text, message for the user); first match wins. From video-downloader (MIT).
 const ERRORS: &[(&[&str], &str)] = &[
-    (&["sign in to confirm your age", "age-restricted", "private video", "sign in required", "login required"],
-     "This video is private or age-restricted and needs a signed-in account."),
-    (&["not a bot"], "The site wants to confirm you're not a bot. Wait a while and try again."),
-    (&["members-only", "available to this channel's members"], "This video is for channel members only."),
-    (&["available in your country", "not available from your location", "geo restriction"], "This video is blocked in your country."),
-    (&["http error 429", "too many requests"], "The site is limiting requests. Wait a few minutes and try again."),
-    (&["getaddrinfo failed", "nodename nor servname", "name or service not known", "temporary failure in name resolution",
-       "network is unreachable", "timed out"], "Can't reach the site. Check your internet connection."),
-    (&["premieres in", "live event will begin"], "This video hasn't started yet."),
-    (&["copyright grounds"], "This video was removed for copyright reasons."),
-    (&["unavailable", "does not exist", "has been removed", "http error 404"], "This video is unavailable (deleted or private)."),
+    (
+        &[
+            "sign in to confirm your age",
+            "age-restricted",
+            "private video",
+            "sign in required",
+            "login required",
+        ],
+        "This video is private or age-restricted and needs a signed-in account.",
+    ),
+    (
+        &["not a bot"],
+        "The site wants to confirm you're not a bot. Wait a while and try again.",
+    ),
+    (
+        &["members-only", "available to this channel's members"],
+        "This video is for channel members only.",
+    ),
+    (
+        &[
+            "available in your country",
+            "not available from your location",
+            "geo restriction",
+        ],
+        "This video is blocked in your country.",
+    ),
+    (
+        &["http error 429", "too many requests"],
+        "The site is limiting requests. Wait a few minutes and try again.",
+    ),
+    (
+        &[
+            "getaddrinfo failed",
+            "nodename nor servname",
+            "name or service not known",
+            "temporary failure in name resolution",
+            "network is unreachable",
+            "timed out",
+        ],
+        "Can't reach the site. Check your internet connection.",
+    ),
+    (
+        &["premieres in", "live event will begin"],
+        "This video hasn't started yet.",
+    ),
+    (
+        &["copyright grounds"],
+        "This video was removed for copyright reasons.",
+    ),
+    (
+        &[
+            "unavailable",
+            "does not exist",
+            "has been removed",
+            "http error 404",
+        ],
+        "This video is unavailable (deleted or private).",
+    ),
     (&["no space left"], "The disk is full."),
 ];
 
 /// Turns yt-dlp's stderr into a MediaError; uses the last "ERROR:" line, else the last non-empty line.
 pub fn friendly_error(stderr: &str) -> MediaError {
     let lines = stderr.lines().map(str::trim).filter(|l| !l.is_empty());
-    let line = lines.clone().rev().find(|l| l.starts_with("ERROR:")).or(lines.clone().next_back()).unwrap_or("yt-dlp failed");
+    let line = lines
+        .clone()
+        .rev()
+        .find(|l| l.starts_with("ERROR:"))
+        .or(lines.clone().next_back())
+        .unwrap_or("yt-dlp failed");
     let lower = line.to_lowercase();
     if lower.contains("unsupported url") || lower.contains("is not a valid url") {
         return MediaError::Unsupported;
@@ -140,7 +243,10 @@ pub fn friendly_error(stderr: &str) -> MediaError {
     if lower.contains("drm") {
         return MediaError::Drm;
     }
-    let text = ERRORS.iter().find(|(needles, _)| needles.iter().any(|n| lower.contains(n))).map(|(_, t)| t.to_string());
+    let text = ERRORS
+        .iter()
+        .find(|(needles, _)| needles.iter().any(|n| lower.contains(n)))
+        .map(|(_, t)| t.to_string());
     MediaError::Failed(text.unwrap_or_else(|| line.trim_start_matches("ERROR:").trim().to_string()))
 }
 
@@ -168,10 +274,15 @@ impl DlProgress {
         if let Some(rest) = line.strip_prefix("DMPP ") {
             let (status, pp) = rest.split_once(' ')?;
             // MoveFiles only renames the finished file: not worth a "Converting" stage
-            return (status == "started" && pp != "MoveFiles").then(|| self.event(0, None, Stage::Converting));
+            return (status == "started" && pp != "MoveFiles")
+                .then(|| self.event(0, None, Stage::Converting));
         }
         let mut p = line.strip_prefix("DMP ")?.splitn(6, ' ');
-        let mut n = || p.next().and_then(|x| x.parse::<f64>().ok()).map(|x| x as u64);
+        let mut n = || {
+            p.next()
+                .and_then(|x| x.parse::<f64>().ok())
+                .map(|x| x as u64)
+        };
         let (done, total, estimate, speed, eta) = (n(), n(), n(), n(), n());
         let format_id = p.next().unwrap_or_default();
         if format_id != self.format_id {
@@ -185,7 +296,13 @@ impl DlProgress {
 
     fn event(&self, speed: u64, eta_secs: Option<u64>, stage: Stage) -> DlLine {
         let total = self.total.map(|t| self.base + t.max(self.done));
-        DlLine::Event(MediaEvent::Progress { downloaded: self.base + self.done, total, speed, eta_secs, stage })
+        DlLine::Event(MediaEvent::Progress {
+            downloaded: self.base + self.done,
+            total,
+            speed,
+            eta_secs,
+            stage,
+        })
     }
 }
 
@@ -193,7 +310,12 @@ pub fn choice_args(choice: &MediaChoice) -> Vec<String> {
     let mut a: Vec<String> = vec![];
     let mut push = |xs: &[&str]| a.extend(xs.iter().map(|x| x.to_string()));
     match choice {
-        MediaChoice::Video { selector, container, subtitles, embed_thumbnail_and_chapters } => {
+        MediaChoice::Video {
+            selector,
+            container,
+            subtitles,
+            embed_thumbnail_and_chapters,
+        } => {
             let (ext, sort) = match container {
                 Container::Mp4 => ("mp4", "res,fps,vcodec:h264,acodec:aac"), // plays everywhere (QuickTime, Windows player)
                 Container::Mkv => ("mkv", "res,fps,vcodec:h264,acodec:aac"),
@@ -204,7 +326,12 @@ pub fn choice_args(choice: &MediaChoice) -> Vec<String> {
                 push(&["--remux-video", ext]); // a single pre-muxed stream may come in another container
             }
             if *subtitles {
-                push(&["--write-subs", "--sub-langs", "all,-live_chat", "--embed-subs"]);
+                push(&[
+                    "--write-subs",
+                    "--sub-langs",
+                    "all,-live_chat",
+                    "--embed-subs",
+                ]);
             }
             if *embed_thumbnail_and_chapters {
                 push(&["--embed-chapters"]);
@@ -213,10 +340,24 @@ pub fn choice_args(choice: &MediaChoice) -> Vec<String> {
                 }
             }
         }
-        MediaChoice::Audio { format, kbps, cover_art, tags, normalize } => {
+        MediaChoice::Audio {
+            format,
+            kbps,
+            cover_art,
+            tags,
+            normalize,
+        } => {
             let (name, codec) = audio_codec(*format);
             let q = format!("{kbps}K");
-            push(&["-f", "ba/b", "-x", "--audio-format", name, "--audio-quality", &q]);
+            push(&[
+                "-f",
+                "ba/b",
+                "-x",
+                "--audio-format",
+                name,
+                "--audio-quality",
+                &q,
+            ]);
             if *cover_art && *format != AudioFormat::Wav {
                 push(&["--embed-thumbnail"]); // wav has no cover art slot; yt-dlp would fail
             }
@@ -273,7 +414,9 @@ pub fn convert_args(format: AudioFormat, kbps: u32, src_codec: Option<&str>) -> 
     let b = format!("{kbps}k");
     let a: &[&str] = match format {
         AudioFormat::Mp3 => &["-c:a", "libmp3lame", "-b:a", &b, "-id3v2_version", "3"],
-        AudioFormat::M4a if src_codec == Some("aac") => &["-c:a", "copy", "-movflags", "+faststart"],
+        AudioFormat::M4a if src_codec == Some("aac") => {
+            &["-c:a", "copy", "-movflags", "+faststart"]
+        }
         AudioFormat::M4a => &["-c:a", "aac", "-b:a", &b, "-movflags", "+faststart"],
         AudioFormat::Opus => &["-c:a", "libopus", "-b:a", &b],
         AudioFormat::Wav => &["-c:a", "pcm_s16le"],
@@ -294,12 +437,22 @@ impl FfProgress {
         let (key, value) = line.trim().split_once('=')?;
         match key {
             // out_time_ms is also microseconds (an old ffmpeg naming bug); prefer out_time_us when present
-            "out_time_us" | "out_time_ms" => self.done_ms = value.parse::<u64>().map_or(self.done_ms, |us| us / 1000),
+            "out_time_us" | "out_time_ms" => {
+                self.done_ms = value.parse::<u64>().map_or(self.done_ms, |us| us / 1000)
+            }
             "speed" => self.speed = value.trim_end_matches('x').trim().parse().unwrap_or(0.0),
             "progress" => {
                 let ms_per_sec = (self.speed * 1000.0) as u64;
-                let eta_secs = total_ms.filter(|_| ms_per_sec > 0).map(|t| t.saturating_sub(self.done_ms) / ms_per_sec);
-                return Some(MediaEvent::Progress { downloaded: self.done_ms, total: total_ms, speed: ms_per_sec, eta_secs, stage: Stage::Converting });
+                let eta_secs = total_ms
+                    .filter(|_| ms_per_sec > 0)
+                    .map(|t| t.saturating_sub(self.done_ms) / ms_per_sec);
+                return Some(MediaEvent::Progress {
+                    downloaded: self.done_ms,
+                    total: total_ms,
+                    speed: ms_per_sec,
+                    eta_secs,
+                    stage: Stage::Converting,
+                });
             }
             _ => {}
         }
@@ -333,7 +486,10 @@ mod tests {
         assert_eq!(info.duration_secs, Some(100.0));
         let labels: Vec<_> = info.formats.iter().map(|f| f.label.as_str()).collect();
         assert_eq!(labels, ["1080p H.264 60fps", "720p H.264", "360p H.264"]); // DRM 2160p dropped, storyboard ignored
-        assert_eq!(info.formats[0].selector, "bv*[height<=1080]+ba/b[height<=1080]");
+        assert_eq!(
+            info.formats[0].selector,
+            "bv*[height<=1080]+ba/b[height<=1080]"
+        );
         assert_eq!(info.formats[0].approx_size, Some(51000)); // 1080p H.264 + AAC audio
         assert_eq!(info.formats[1].approx_size, Some(2000 * 100 * 125 + 1000)); // from tbr * duration
         assert_eq!(info.formats[2].approx_size, Some(7000)); // muxed: no extra audio
@@ -344,34 +500,83 @@ mod tests {
     fn info_playlist_live_drm() {
         let pl = r#"{"_type":"playlist","title":"PL","entries":[{"url":"https://v/1","title":"One"},{"url":"https://v/2"},{"title":"no url"}]}"#;
         let info = parse_info(pl, "https://pl").unwrap();
-        assert_eq!(info.entries, vec![
-            PlaylistEntry { url: "https://v/1".into(), title: "One".into() },
-            PlaylistEntry { url: "https://v/2".into(), title: "https://v/2".into() },
-        ]);
+        assert_eq!(
+            info.entries,
+            vec![
+                PlaylistEntry {
+                    url: "https://v/1".into(),
+                    title: "One".into()
+                },
+                PlaylistEntry {
+                    url: "https://v/2".into(),
+                    title: "https://v/2".into()
+                },
+            ]
+        );
         assert!(info.formats.is_empty());
-        assert!(matches!(parse_info(r#"{"is_live":true}"#, "u"), Err(MediaError::Live)));
-        assert!(matches!(parse_info(r#"{"live_status":"is_live"}"#, "u"), Err(MediaError::Live)));
-        assert!(matches!(parse_info(r#"{"formats":[{"has_drm":true,"height":720}]}"#, "u"), Err(MediaError::Drm)));
-        assert!(matches!(parse_info("not json", "u"), Err(MediaError::Failed(_))));
-        let direct = parse_info(r#"{"title":"clip","formats":[{"format_id":"mp4","vcodec":null,"ext":"mp4"}]}"#, "u").unwrap();
+        assert!(matches!(
+            parse_info(r#"{"is_live":true}"#, "u"),
+            Err(MediaError::Live)
+        ));
+        assert!(matches!(
+            parse_info(r#"{"live_status":"is_live"}"#, "u"),
+            Err(MediaError::Live)
+        ));
+        assert!(matches!(
+            parse_info(r#"{"formats":[{"has_drm":true,"height":720}]}"#, "u"),
+            Err(MediaError::Drm)
+        ));
+        assert!(matches!(
+            parse_info("not json", "u"),
+            Err(MediaError::Failed(_))
+        ));
+        let direct = parse_info(
+            r#"{"title":"clip","formats":[{"format_id":"mp4","vcodec":null,"ext":"mp4"}]}"#,
+            "u",
+        )
+        .unwrap();
         assert_eq!(direct.formats[0].selector, "bv*+ba/b");
-        let audio_only = parse_info(r#"{"formats":[{"vcodec":"none","acodec":"mp3"}]}"#, "u").unwrap();
+        let audio_only =
+            parse_info(r#"{"formats":[{"vcodec":"none","acodec":"mp3"}]}"#, "u").unwrap();
         assert!(audio_only.formats.is_empty());
     }
 
     #[test]
     fn errors_are_friendly() {
-        assert!(matches!(friendly_error("ERROR: Unsupported URL: https://example.com"), MediaError::Unsupported));
-        assert!(matches!(friendly_error("ERROR: [generic] 'x' is not a valid URL"), MediaError::Unsupported));
-        assert!(matches!(friendly_error("ERROR: [x] abc: This video is DRM protected"), MediaError::Drm));
-        let e = friendly_error("WARNING: meh\nERROR: [youtube] x: Private video. Sign in if you've been granted access\n");
-        assert_eq!(e.to_string(), "This video is private or age-restricted and needs a signed-in account.");
-        assert_eq!(friendly_error("ERROR: something odd").to_string(), "something odd");
+        assert!(matches!(
+            friendly_error("ERROR: Unsupported URL: https://example.com"),
+            MediaError::Unsupported
+        ));
+        assert!(matches!(
+            friendly_error("ERROR: [generic] 'x' is not a valid URL"),
+            MediaError::Unsupported
+        ));
+        assert!(matches!(
+            friendly_error("ERROR: [x] abc: This video is DRM protected"),
+            MediaError::Drm
+        ));
+        let e = friendly_error(
+            "WARNING: meh\nERROR: [youtube] x: Private video. Sign in if you've been granted access\n",
+        );
+        assert_eq!(
+            e.to_string(),
+            "This video is private or age-restricted and needs a signed-in account."
+        );
+        assert_eq!(
+            friendly_error("ERROR: something odd").to_string(),
+            "something odd"
+        );
     }
 
     fn ev(l: Option<DlLine>) -> (u64, Option<u64>, u64, Option<u64>, Stage) {
         match l {
-            Some(DlLine::Event(MediaEvent::Progress { downloaded, total, speed, eta_secs, stage })) => (downloaded, total, speed, eta_secs, stage),
+            Some(DlLine::Event(MediaEvent::Progress {
+                downloaded,
+                total,
+                speed,
+                eta_secs,
+                stage,
+            })) => (downloaded, total, speed, eta_secs, stage),
             _ => panic!("expected event"),
         }
     }
@@ -379,10 +584,19 @@ mod tests {
     #[test]
     fn download_progress_sums_streams() {
         let mut p = DlProgress::default();
-        assert_eq!(ev(p.feed("DMP 1024 4096 NA 2048.5 1 137")), (1024, Some(4096), 2048, Some(1), Stage::Downloading));
-        assert_eq!(ev(p.feed("DMP 4096 4096 NA NA NA 137")), (4096, Some(4096), 0, None, Stage::Downloading));
+        assert_eq!(
+            ev(p.feed("DMP 1024 4096 NA 2048.5 1 137")),
+            (1024, Some(4096), 2048, Some(1), Stage::Downloading)
+        );
+        assert_eq!(
+            ev(p.feed("DMP 4096 4096 NA NA NA 137")),
+            (4096, Some(4096), 0, None, Stage::Downloading)
+        );
         // audio stream starts: counts on top of the finished video; estimate used when total is NA
-        assert_eq!(ev(p.feed("DMP 100 NA 1000.0 50 3 140")), (4196, Some(5096), 50, Some(3), Stage::Downloading));
+        assert_eq!(
+            ev(p.feed("DMP 100 NA 1000.0 50 3 140")),
+            (4196, Some(5096), 50, Some(3), Stage::Downloading)
+        );
         assert_eq!(ev(p.feed("DMPP started Merger")).4, Stage::Converting);
         assert!(p.feed("DMPP started MoveFiles").is_none());
         assert!(p.feed("DMPP finished Merger").is_none());
@@ -395,13 +609,36 @@ mod tests {
 
     #[test]
     fn args_for_choices() {
-        let v = choice_args(&MediaChoice::Video { selector: "bv*[height<=720]+ba/b[height<=720]".into(), container: Container::Webm, subtitles: true, embed_thumbnail_and_chapters: true });
-        assert_eq!(v.join(" "), "-f bv*[height<=720]+ba/b[height<=720] -S res,fps,vcodec:vp9,acodec:opus --merge-output-format webm \
---write-subs --sub-langs all,-live_chat --embed-subs --embed-chapters");
-        let a = choice_args(&MediaChoice::Audio { format: AudioFormat::Mp3, kbps: 320, cover_art: true, tags: true, normalize: true });
-        assert_eq!(a.join(" "), "-f ba/b -x --audio-format mp3 --audio-quality 320K --embed-thumbnail --embed-metadata \
---postprocessor-args ExtractAudio:-af loudnorm -c:a libmp3lame -b:a 320k");
-        let w = choice_args(&MediaChoice::Audio { format: AudioFormat::Wav, kbps: 0, cover_art: true, tags: false, normalize: false });
+        let v = choice_args(&MediaChoice::Video {
+            selector: "bv*[height<=720]+ba/b[height<=720]".into(),
+            container: Container::Webm,
+            subtitles: true,
+            embed_thumbnail_and_chapters: true,
+        });
+        assert_eq!(
+            v.join(" "),
+            "-f bv*[height<=720]+ba/b[height<=720] -S res,fps,vcodec:vp9,acodec:opus --merge-output-format webm \
+--write-subs --sub-langs all,-live_chat --embed-subs --embed-chapters"
+        );
+        let a = choice_args(&MediaChoice::Audio {
+            format: AudioFormat::Mp3,
+            kbps: 320,
+            cover_art: true,
+            tags: true,
+            normalize: true,
+        });
+        assert_eq!(
+            a.join(" "),
+            "-f ba/b -x --audio-format mp3 --audio-quality 320K --embed-thumbnail --embed-metadata \
+--postprocessor-args ExtractAudio:-af loudnorm -c:a libmp3lame -b:a 320k"
+        );
+        let w = choice_args(&MediaChoice::Audio {
+            format: AudioFormat::Wav,
+            kbps: 0,
+            cover_art: true,
+            tags: false,
+            normalize: false,
+        });
         assert!(!w.contains(&"--embed-thumbnail".to_string()));
     }
 
@@ -413,7 +650,10 @@ Stream #0:0[0x1](und): Video: h264 (High), yuv420p\n  Stream #0:1[0x2](und): Aud
         assert_eq!(probe("  Duration: N/A, bitrate: N/A\n"), (None, None));
         assert_eq!(convert_args(AudioFormat::M4a, 192, Some("aac"))[1], "copy");
         assert_eq!(convert_args(AudioFormat::M4a, 192, Some("opus"))[1], "aac");
-        assert_eq!(convert_args(AudioFormat::Mp3, 192, None).join(" "), "-c:a libmp3lame -b:a 192k -id3v2_version 3");
+        assert_eq!(
+            convert_args(AudioFormat::Mp3, 192, None).join(" "),
+            "-c:a libmp3lame -b:a 192k -id3v2_version 3"
+        );
 
         let mut p = FfProgress::default();
         let total = Some(65_500);
@@ -421,12 +661,24 @@ Stream #0:0[0x1](und): Video: h264 (High), yuv420p\n  Stream #0:1[0x2](und): Aud
             assert!(p.feed(l, total).is_none());
         }
         match p.feed("progress=continue", total) {
-            Some(MediaEvent::Progress { downloaded, total, speed, eta_secs, stage }) => {
-                assert_eq!((downloaded, total, speed, eta_secs, stage), (30_000, Some(65_500), 2500, Some(14), Stage::Converting));
+            Some(MediaEvent::Progress {
+                downloaded,
+                total,
+                speed,
+                eta_secs,
+                stage,
+            }) => {
+                assert_eq!(
+                    (downloaded, total, speed, eta_secs, stage),
+                    (30_000, Some(65_500), 2500, Some(14), Stage::Converting)
+                );
             }
             None => panic!("expected event"),
         }
         p.feed("speed=N/A", total);
-        assert!(matches!(p.feed("progress=end", None), Some(MediaEvent::Progress { eta_secs: None, .. })));
+        assert!(matches!(
+            p.feed("progress=end", None),
+            Some(MediaEvent::Progress { eta_secs: None, .. })
+        ));
     }
 }

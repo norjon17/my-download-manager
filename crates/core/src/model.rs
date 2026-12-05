@@ -182,14 +182,32 @@ pub struct CaptureRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "type")]
 pub enum CoreEvent {
-    Added { download: Download },
-    Updated { download: Download },
-    Removed { id: Id },
+    Added {
+        download: Download,
+    },
+    Updated {
+        download: Download,
+    },
+    Removed {
+        id: Id,
+    },
     /// Batched, ~4 Hz. `total_speed` is the sum over all running downloads.
-    Progress { ticks: Vec<ProgressTick>, total_speed: u64 },
-    QueuesChanged { queues: Vec<Queue> },
-    SettingsChanged { settings: Settings },
-    Capture { request: CaptureRequest },
+    Progress {
+        ticks: Vec<ProgressTick>,
+        total_speed: u64,
+    },
+    QueuesChanged {
+        queues: Vec<Queue>,
+    },
+    SettingsChanged {
+        settings: Settings,
+    },
+    Capture {
+        request: CaptureRequest,
+    },
     /// e.g. shut down in 60 s; UI shows a cancel countdown.
-    AfterDonePending { action: AfterDone, seconds: u32 },
+    AfterDonePending {
+        action: AfterDone,
+        seconds: u32,
+    },
 }
