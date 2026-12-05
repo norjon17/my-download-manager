@@ -4,6 +4,7 @@ import type { AudioFormat, CaptureRequest, Container, Id, MediaChoice, MediaInfo
 import { Chips, FileIcon, Segmented, TrafficLights, WinControls, rovingKeys } from '../components/ui';
 import { Icon, P } from '../lib/icons';
 import { formatBytes, formatDuration, formatEta, hostOf, percent } from '../lib/format';
+import { samePath } from '../lib/paths';
 import { extOf } from '../lib/status';
 import { useApp } from '../store/app';
 import { useDownloads } from '../store/downloads';
@@ -12,10 +13,12 @@ type Mode = 'video' | 'audio' | 'convert';
 const MODES: [Mode, string, string][] = [['video', 'Video', P.video], ['audio', 'Audio only (MP3)', P.music], ['convert', 'Convert file', P.convert]];
 const FORMATS: [AudioFormat, string][] = [['mp3', 'MP3'], ['m4a', 'M4A'], ['opus', 'OPUS'], ['wav', 'WAV']];
 const BITRATES = [128, 192, 256, 320];
+/** yt-dlp picks the extension, so a typed one is dropped from the name. */
+const MEDIA_EXT = /\.(mp4|mkv|webm|mp3|m4a|opus|wav)$/i;
 
 /** Video: detect/inspect a page with yt-dlp, download video or audio only, or convert a local file. */
 export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string; capture?: CaptureRequest; tab?: Mode; onClose: (accepted: boolean) => void }) {
-  const { settings, ui, saveUi } = useApp();
+  const { settings, ui, saveUi, saveSettings } = useApp();
   const prefs = ui.video ?? { container: 'mp4' as Container, audioFormat: 'mp3' as AudioFormat, kbps: 192 };
   const [url, setUrl] = useState(capture?.items[0]?.url ?? initialUrl ?? '');
   const [info, setInfo] = useState<MediaInfo | null>(null);
@@ -33,10 +36,13 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
   const [file, setFile] = useState<string | null>(null);
   const [convertId, setConvertId] = useState<Id | null>(null);
   const catDir = (name: string) => settings?.categories.find((c) => c.name === name)?.dir ?? settings?.downloadDir ?? '';
-  const [dir, setDir] = useState('');
+  const category = mode === 'audio' ? 'Music' : 'Video';
+  // null = follow the category's folder; once typed or browsed it stays across mode and settings changes.
+  const [typedDir, setTypedDir] = useState<string | null>(null);
+  const dir = typedDir ?? catDir(category);
+  const [remember, setRemember] = useState(true);
+  const [name, setName] = useState<string | null>(null); // null = the video's title
   const converting = useDownloads((s) => (convertId != null ? s.items[convertId] : undefined));
-
-  useEffect(() => { setDir(catDir(mode === 'audio' ? 'Music' : 'Video')); }, [mode, settings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const inspect = async (u = url) => {
     if (!u.trim()) return;
@@ -49,6 +55,7 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
         ?.headers?.find(([k]) => k.toLowerCase() === 'cookie')?.[1];
       const i = await api.mediaInspect(u.trim(), cookie);
       setInfo(i);
+      setName(null);
       setQ(Math.max(0, i.formats.findIndex((f) => (f.height ?? 0) <= 1080)));
     } catch (e) {
       setError(String(e));
@@ -70,6 +77,10 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
       : { mode: 'video', selector: format?.selector ?? 'bv*+ba/b', container, subtitles: opt.subs, embedThumbnailAndChapters: opt.thumb };
 
   const targets = picked.size ? [...picked] : capture?.items.length ? capture.items.filter((_, i) => det[i]).map((r) => r.url) : url ? [url.trim()] : [];
+  // A name only fits one video: the one that was inspected, not a playlist or several picks.
+  const single = !!info && !info.entries.length && targets.length === 1 && targets[0] === url.trim();
+  const stem = name ?? info?.title ?? '';
+  const ext = mode === 'audio' ? fmt : container;
 
   const submit = async (start: boolean) => {
     try {
@@ -79,9 +90,13 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
         setConvertId(d.id);
         return;
       }
+      if (remember && dir && settings && !samePath(dir, catDir(category))) {
+        await saveSettings({ categories: settings.categories.map((c) => (c.name === category ? { ...c, dir } : c)) });
+      }
+      const fileName = single ? stem.trim().replace(MEDIA_EXT, '').trim() || null : null;
       for (const u of targets) {
         const r = capture?.items.find((x) => x.url === u);
-        await api.addDownload({ url: u, kind: { type: 'media', choice }, dir, category: mode === 'audio' ? 'Music' : 'Video', start, referrer: r?.referrer ?? null, headers: r?.headers ?? [] });
+        await api.addDownload({ url: u, kind: { type: 'media', choice }, fileName, dir, category, start, referrer: r?.referrer ?? null, headers: r?.headers ?? [] });
       }
       void saveUi({ video: { container, audioFormat: fmt, kbps } });
       if (capture) await api.answerCapture(capture.requestId, true);
@@ -188,7 +203,7 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
                 <div className="sheet-card row gap14 pad-card">
                   <Icon d={P.music} size={28} sw={1.7} color="var(--t-music)" />
                   <div className="grow min0">
-                    <div className="fw600 ellipsis">{info?.title ?? 'Audio'}.{fmt}</div>
+                    <div className="fw600 ellipsis">{(single && stem.replace(MEDIA_EXT, '')) || info?.title || 'Audio'}.{fmt}</div>
                     <div className="f12 c3 mt2">{formatDuration(duration || null)} · {fmt.toUpperCase()} · {lossless ? 1411 : kbps} kbps</div>
                   </div>
                   <div className="mono">≈ {formatBytes(estimate)}</div>
@@ -230,11 +245,21 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
 
             {mode !== 'convert' && (
               <div className="col gap6 save-to">
-                <label htmlFor="saveto" className="f12 c2">Save to</label>
+                {single && (
+                  <>
+                    <label htmlFor="vid-name" className="f12 c2">File name</label>
+                    <div className="row gap8">
+                      <input id="vid-name" className="field grow min0" value={stem} spellCheck={false} aria-describedby="vid-ext" onChange={(e) => setName(e.target.value)} />
+                      <span id="vid-ext" className="mono f12 c3">.{ext}</span>
+                    </div>
+                  </>
+                )}
+                <label htmlFor="saveto" className={`f12 c2${single ? ' mt6' : ''}`}>Save to</label>
                 <div className="row gap8">
-                  <input id="saveto" className="field mono grow" value={dir} onChange={(e) => setDir(e.target.value)} />
-                  <button className="btn" onClick={async () => { const f = await api.pickFolder(); if (f) setDir(f); }}>Browse…</button>
+                  <input id="saveto" className="field mono grow min0" value={dir} onChange={(e) => setTypedDir(e.target.value)} />
+                  <button className="btn" onClick={async () => { const f = await api.pickFolder(); if (f) setTypedDir(f); }}>Browse…</button>
                 </div>
+                <label className="check-row c2 f12"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Remember this folder for {category}</label>
               </div>
             )}
           </section>

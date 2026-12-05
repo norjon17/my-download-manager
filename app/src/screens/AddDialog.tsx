@@ -5,18 +5,12 @@ import { FileIcon, TrafficLights, WinControls, rovingKeys } from '../components/
 import { Icon, P } from '../lib/icons';
 import { formatAdded, formatBytes, hostOf } from '../lib/format';
 import { looksLikeUrl } from '../lib/links';
-import { sep } from '../lib/os';
+import { samePath, splitPath } from '../lib/paths';
 import { typeKey } from '../lib/status';
 import { useApp } from '../store/app';
 import { useDownloads } from '../store/downloads';
 
 type When = 'now' | 'tonight' | 'after';
-
-const splitPath = (p: string): [string, string] => {
-  const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
-  return i < 0 ? ['', p] : [p.slice(0, i), p.slice(i + 1)];
-};
-const joinPath = (dir: string, name: string) => (dir ? dir.replace(/[\\/]+$/, '') + (dir.includes('\\') ? '\\' : dir.includes('/') ? '/' : sep) + name : name);
 
 /** "name.ext" -> "name (1).ext" */
 export function renamed(name: string, taken: (n: string) => boolean): string {
@@ -35,7 +29,8 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
   const [probing, setProbing] = useState(false);
   const [error, setError] = useState('');
   const [category, setCategory] = useState('');
-  const [path, setPath] = useState('');
+  const [dir, setDir] = useState('');
+  const [fileName, setFileName] = useState('');
   const [remember, setRemember] = useState(true);
   const [description, setDescription] = useState(first?.description ?? '');
   const [when, setWhen] = useState<When>('now');
@@ -58,7 +53,9 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
         (p) => {
           setProbe(p);
           setCategory(p.category);
-          setPath(first?.fileName && !capture?.media ? joinPath(splitPath(p.suggestedPath)[0], first.fileName) : p.suggestedPath);
+          const [d, n] = splitPath(p.suggestedPath);
+          setDir(d);
+          setFileName(first?.fileName && !capture?.media ? first.fileName : n);
           setDupOk(false);
           setProbing(false);
         },
@@ -70,11 +67,10 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
 
   const cats = settings?.categories ?? [];
   const catDir = (name: string) => cats.find((c) => c.name === name)?.dir ?? settings?.downloadDir ?? '';
-  const [dir, fileName] = splitPath(path);
   const tonight = queues.find((q) => q.schedule);
   const mainQ = queues.find((q) => !q.schedule) ?? queues[0];
   const active = Object.values(items).filter((d) => d.status === 'downloading').length;
-  const dup = probe?.duplicateOf && !dupOk ? probe.duplicateOf : null;
+  const dup = probe?.duplicateOf?.fileName === fileName && !dupOk ? probe.duplicateOf : null;
   const conns = settings?.connections ?? 8;
 
   const copy = {
@@ -87,7 +83,7 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
     if (!probe) return;
     setBusy(true);
     try {
-      if (remember && dir && dir !== catDir(category) && settings) {
+      if (remember && dir && !samePath(dir, catDir(category)) && settings) {
         await saveSettings({ categories: cats.map((c) => (c.name === category ? { ...c, dir } : c)) });
       }
       const reqs = capture?.items.length ? capture.items : [{ url: url.trim(), start: true }];
@@ -140,28 +136,36 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
             <label className="field-label" htmlFor="cap-url">URL</label>
             <input id="cap-url" className="field mono" value={url} aria-invalid={!!error} aria-describedby={error ? 'cap-err' : undefined} readOnly={!!capture} autoFocus={!capture} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
           </div>
+          <div>
+            <label className="field-label" htmlFor="cap-name">File name</label>
+            <input id="cap-name" className="field" value={fileName} disabled={!probe} spellCheck={false} onChange={(e) => { setFileName(e.target.value); setDupOk(false); }} />
+          </div>
           <div className="row gap10">
             <div className="w170">
               <label className="field-label" htmlFor="cap-cat">Category</label>
               <span className="select-wrap">
                 <span className="cat-dot" style={{ background: typeCol }} aria-hidden="true" />
-                <select id="cap-cat" className="field select" value={category} disabled={!probe} onChange={(e) => { setCategory(e.target.value); setPath(joinPath(catDir(e.target.value), fileName)); }}>
+                <select id="cap-cat" className="field select" value={category} disabled={!probe} onChange={(e) => {
+                  // A folder the user picked stays; only the category's own folder follows the category.
+                  if (samePath(dir, catDir(category))) setDir(catDir(e.target.value));
+                  setCategory(e.target.value);
+                }}>
                   {cats.map((c) => <option key={c.name}>{c.name}</option>)}
                 </select>
                 <Icon d={P.chevron} size={12} sw={2} className="select-chev" />
               </span>
             </div>
             <div className="grow min0">
-              <label className="field-label" htmlFor="cap-path">Save as</label>
+              <label className="field-label" htmlFor="cap-dir">Folder</label>
               <div className="row gap6">
-                <input id="cap-path" className="field mono grow min0" value={path} disabled={!probe} onChange={(e) => setPath(e.target.value)} />
-                <button type="button" className="btn sm" disabled={!probe} onClick={async () => { const f = await api.pickFolder(); if (f) setPath(joinPath(f, fileName)); }}>
+                <input id="cap-dir" className="field mono grow min0" value={dir} disabled={!probe} onChange={(e) => setDir(e.target.value)} />
+                <button type="button" className="btn sm" disabled={!probe} onClick={async () => { const f = await api.pickFolder(); if (f) setDir(f); }}>
                   <Icon d={P.folder} size={13} sw={1.9} />Browse
                 </button>
               </div>
             </div>
           </div>
-          <label className="check-row c2 f12"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Remember this path for {category || 'this category'}</label>
+          <label className="check-row c2 f12"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Remember this folder for {category || 'this category'}</label>
           <div>
             <label className="field-label" htmlFor="cap-desc">Description <span className="fw400">(optional)</span></label>
             <input id="cap-desc" className="field" placeholder="Add a note to find this later" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -184,7 +188,7 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
           <div role="status" className="dup-warn mt10">
             <Icon d={P.warn} size={18} sw={2} color="var(--warn)" />
             <span className="grow">A file with this name was downloaded {formatAdded(dup.finishedAt ?? dup.addedAt).replace(/^Today/, 'today at')}.</span>
-            <button type="button" onClick={() => { setPath(joinPath(dir, renamed(fileName, (n) => Object.values(items).some((d) => d.fileName === n)))); setDupOk(true); }}>Rename</button>
+            <button type="button" onClick={() => { setFileName(renamed(fileName, (n) => Object.values(items).some((d) => d.fileName === n))); setDupOk(true); }}>Rename</button>
             <button type="button" onClick={() => setDupOk(true)}>Overwrite</button>
             <button type="button" onClick={() => { void api.openFile(dup.id); cancel(); }}>Open existing</button>
           </div>
@@ -207,7 +211,7 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
           <span className="grow" />
           <button type="button" className="btn ghost" onClick={cancel}>Cancel</button>
           <button type="button" className="btn" disabled={!probe || busy} onClick={() => submit(false)}>Download later</button>
-          <button className="btn-primary" disabled={!probe || busy || !fileName}>
+          <button className="btn-primary" disabled={!probe || busy || !fileName.trim()}>
             <Icon d={copy[1]} size={15} sw={2.2} />{copy[0]}
           </button>
         </footer>

@@ -230,7 +230,10 @@ function probe(url: string): ProbeInfo {
 
 function add(req: AddRequest): Download {
   const p = (() => { try { return probe(req.url); } catch { return null; } })();
-  const fileName = req.fileName || p?.fileName || 'download';
+  // Like dm-core: a media name is a stem, yt-dlp adds the extension.
+  const k = req.kind;
+  const ext = k?.type === 'media' ? (k.choice.mode === 'audio' ? k.choice.format : k.choice.container) : null;
+  const fileName = (req.fileName && ext ? `${req.fileName}.${ext}` : req.fileName) || p?.fileName || 'download';
   const cat = settings.categories.find((c) => c.name === req.category) ?? categoryFor(fileName);
   const d = make({
     url: req.url, fileName, status: req.start ? 'queued' : 'paused', kind: req.kind ?? { type: 'file' },

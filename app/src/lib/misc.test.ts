@@ -6,6 +6,7 @@ import { island, visible } from './select';
 import { statusView, subline } from './status';
 import { parseRoute } from '../App';
 import { renamed } from '../screens/AddDialog';
+import { samePath, splitPath } from './paths';
 
 describe('status mapping', () => {
   it('maps every status to colour + icon + text', () => {
@@ -73,5 +74,22 @@ describe('drop parsing', () => {
     const data: Record<string, string> = { 'text/plain': 'https://a.com/x.zip', 'text/html': '<a href="https://evil.example/hidden.exe">x</a>' };
     const dt = { getData: (t: string) => data[t] ?? '', files: [] } as unknown as DataTransfer;
     expect(await urlsFromDrop(dt)).toEqual(['https://a.com/x.zip']);
+  });
+});
+
+describe('paths', () => {
+  it('splits Windows and POSIX paths, keeping roots whole', () => {
+    expect(splitPath('C:\\Users\\me\\Downloads\\a.zip')).toEqual(['C:\\Users\\me\\Downloads', 'a.zip']);
+    expect(splitPath('C:\\a.zip')).toEqual(['C:\\', 'a.zip']);
+    expect(splitPath('/a.zip')).toEqual(['/', 'a.zip']);
+    expect(splitPath('~/Downloads/Video/b.mp4')).toEqual(['~/Downloads/Video', 'b.mp4']);
+    expect(splitPath('a.zip')).toEqual(['', 'a.zip']);
+  });
+  it('compares folders ignoring trailing separators, and case on Windows', () => {
+    expect(samePath('C:\\Users\\Me\\Video\\', 'c:\\users\\me\\video')).toBe(true);
+    expect(samePath('C:/Users/me', 'C:\\Users\\me')).toBe(true);
+    expect(samePath('~/Downloads/', '~/Downloads')).toBe(true);
+    expect(samePath('/home/Me', '/home/me')).toBe(false);
+    expect(samePath('D:\\Video', 'C:\\Video')).toBe(false);
   });
 });
