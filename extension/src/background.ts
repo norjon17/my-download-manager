@@ -14,6 +14,7 @@ import {
   cookieHeader,
   isWebUrl,
   skipReason,
+  videoPage,
 } from './shared/logic';
 
 const BROWSER = browserName(TARGET, navigator.userAgent);
@@ -239,8 +240,8 @@ api.runtime.onMessage.addListener((msg: { type?: string; streamUrl?: string }, s
   }
   if (msg?.type === 'capture-video') {
     void (async () => {
-      // Trust only what the browser tells us: the frame's URL, or a stream we saw in this tab.
-      const page = sender.url;
+      // Trust only what the browser tells us: the tab's or frame's URL, or a stream we saw in this tab.
+      const page = videoPage(sender.frameId, sender.url, sender.tab?.url);
       await ready;
       const stream = msg.streamUrl ? media.get(tabId)?.find((m) => m.url === msg.streamUrl)?.url : undefined;
       const url = stream ?? page;

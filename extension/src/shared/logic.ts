@@ -103,3 +103,12 @@ export function addMedia(list: MediaEntry[], e: MediaEntry): MediaEntry[] | null
   if (list.some((x) => mediaKey(x.url) === k)) return null;
   return [...list, e].slice(-MAX_MEDIA_PER_TAB);
 }
+
+/**
+ * The page a video request came from. In the top frame use the tab's current URL: single-page
+ * sites (YouTube) change videos with pushState, and `sender.url` keeps the URL the page loaded with.
+ * Embedded players (sub-frames) keep their own frame URL.
+ */
+export function videoPage(frameId: number | undefined, frameUrl: string | undefined, tabUrl: string | undefined): string | undefined {
+  return frameId === 0 && isWebUrl(tabUrl) ? tabUrl : frameUrl;
+}

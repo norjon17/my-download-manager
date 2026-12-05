@@ -9,6 +9,7 @@ import {
   classifyMedia,
   cookieHeader,
   skipReason,
+  videoPage,
 } from '../src/shared/logic';
 
 const MB = 1024 * 1024;
@@ -84,5 +85,17 @@ describe('addMedia', () => {
     for (let i = 0; i < MAX_MEDIA_PER_TAB + 5; i++) list = addMedia(list, e(`https://c.test/${i}.mp4`))!;
     expect(list).toHaveLength(MAX_MEDIA_PER_TAB);
     expect(list.at(-1)!.url).toBe(`https://c.test/${MAX_MEDIA_PER_TAB + 4}.mp4`);
+  });
+});
+
+describe('videoPage', () => {
+  it('uses the tab URL in the top frame (YouTube changes videos without reloading)', () => {
+    expect(videoPage(0, 'https://www.youtube.com/', 'https://www.youtube.com/watch?v=x')).toBe('https://www.youtube.com/watch?v=x');
+  });
+  it('keeps an embedded player frame URL', () => {
+    expect(videoPage(3, 'https://player.example/embed/1', 'https://blog.example/post')).toBe('https://player.example/embed/1');
+  });
+  it('falls back to the frame URL when the tab URL is not a web URL', () => {
+    expect(videoPage(0, 'https://a.example/v', 'chrome://newtab/')).toBe('https://a.example/v');
   });
 });
