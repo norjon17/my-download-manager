@@ -17,7 +17,8 @@ export function Mini() {
   const size = active.reduce((a, d) => a + (d.size ?? 0), 0);
   const [num, unit] = splitBytes(totalSpeed);
   return (
-    <section className="mini glass-strong" aria-label="Mini window" data-tauri-drag-region>
+    <main className="mini glass-strong" aria-label="Mini window" data-tauri-drag-region>
+      <h1 className="sr-only">Downloads</h1>
       <div className="row gap8" data-tauri-drag-region>
         <span className="island sm"><Ring frac={size ? active.reduce((a, d) => a + d.downloaded, 0) / size : 1} size={16} sw={3.5} /><b>{active.length ? `${active.length} downloading` : 'Idle'}</b></span>
         <span className="grow" data-tauri-drag-region />
@@ -39,7 +40,7 @@ export function Mini() {
           );
         })}
       </div>
-    </section>
+    </main>
   );
 }
 

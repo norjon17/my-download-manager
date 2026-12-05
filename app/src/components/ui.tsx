@@ -80,8 +80,56 @@ export function Ring({ frac, size = 22, sw = 3 }: { frac: number; size?: number;
   );
 }
 
+const reducedMotion = () => useApp.getState().ui.motion === 'reduced' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+/** With reduced motion, live visuals (speed wave, connection bars) refresh every 5 s instead of at 4 Hz. */
+export function useCalm<T>(value: T): T {
+  const last = useRef({ value, at: 0 });
+  const now = Date.now();
+  if (!reducedMotion() || now - last.current.at >= 5000) last.current = { value, at: now };
+  return last.current.value;
+}
+
+/** Arrow/Home/End keys for a tablist or radiogroup of buttons: move focus and select (selection follows focus). */
+export function rovingKeys(e: React.KeyboardEvent<HTMLElement>) {
+  const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=tab]:not(:disabled), [role=radio]:not(:disabled)')];
+  const i = items.indexOf(document.activeElement as HTMLElement);
+  if (i < 0) return;
+  e.preventDefault();
+  const next = items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + keys[e.key] + items.length) % items.length];
+  next.focus();
+  next.click();
+}
+
+/** Keyboard for a role=menu popup: focus the first item, arrows/Home/End move, Escape or Tab closes, focus goes back to the opener. */
+export function useMenu(ref: React.RefObject<HTMLElement | null>, onClose: () => void) {
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+    return () => {
+      // Only restore when focus would otherwise be lost (an item that ran may have moved it, e.g. into a dialog).
+      if (!document.activeElement || document.activeElement === document.body || ref.current?.contains(document.activeElement)) opener?.focus?.();
+    };
+  }, [ref]);
+  return (e: React.KeyboardEvent) => {
+    const btns = [...(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
+    const i = btns.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
+      onClose();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const j = e.key === 'Home' ? 0 : e.key === 'End' ? btns.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : btns.length - 1)) % btns.length;
+      btns[j]?.focus();
+    }
+  };
+}
+
 /** Smooth area chart of the last HISTORY samples, newest on the right. */
-export function SpeedWave({ samples, w, h, fill = true, grid = false, className }: { samples: number[]; w: number; h: number; fill?: boolean; grid?: boolean; className?: string }) {
+export function SpeedWave({ samples: live, w, h, fill = true, grid = false, className }: { samples: number[]; w: number; h: number; fill?: boolean; grid?: boolean; className?: string }) {
+  const samples = useCalm(live);
   const id = useId();
   const peak = Math.max(1, ...samples) * 1.15;
   const step = w / (HISTORY - 1);
@@ -158,7 +206,7 @@ export function Modal({ children, onClose, width, height, label }: { children: R
   const trap = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') return onClose();
     if (e.key !== 'Tab' || !ref.current) return;
-    const f = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select, textarea, [tabindex="0"]')];
+    const f = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea, [tabindex="0"]')].filter((x) => x.tabIndex >= 0);
     if (!f.length) return;
     const [first, last] = [f[0], f[f.length - 1]];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }

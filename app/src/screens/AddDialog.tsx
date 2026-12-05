@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { CaptureRequest, ProbeInfo } from '../api/types';
-import { FileIcon, TrafficLights, WinControls } from '../components/ui';
+import { FileIcon, TrafficLights, WinControls, rovingKeys } from '../components/ui';
 import { Icon, P } from '../lib/icons';
 import { formatAdded, formatBytes, hostOf } from '../lib/format';
 import { looksLikeUrl } from '../lib/links';
@@ -138,7 +138,7 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
         <div className="col gap10 mt14">
           <div>
             <label className="field-label" htmlFor="cap-url">URL</label>
-            <input id="cap-url" className="field mono" value={url} readOnly={!!capture} autoFocus={!capture} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
+            <input id="cap-url" className="field mono" value={url} aria-invalid={!!error} aria-describedby={error ? 'cap-err' : undefined} readOnly={!!capture} autoFocus={!capture} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
           </div>
           <div className="row gap10">
             <div className="w170">
@@ -168,8 +168,8 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
           </div>
         </div>
 
-        <div className="info-strip mt12" aria-live="polite">
-          {probing ? <span className="c3">Checking size and resume support…</span> : error ? <span className="tone-bad" role="alert">{error}</span> : probe ? (
+        <div className="info-strip mt12" role="status">
+          {probing ? <span className="c3">Checking size and resume support…</span> : error ? <span id="cap-err" className="tone-bad" role="alert">{error}</span> : probe ? (
             <>
               <span>Size <b className="mono c1 fw500">{formatBytes(probe.size)}</b></span>
               <span>Resumable <b className={probe.resumable ? 'tone-ok' : 'tone-warn'}>{probe.resumable ? 'Yes' : 'No'}</b></span>
@@ -192,9 +192,9 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
 
         <div className="row gap12 mt12">
           <span id="cap-when" className="field-label w36 mb0">When</span>
-          <div role="radiogroup" aria-labelledby="cap-when" className="when-group">
+          <div role="radiogroup" aria-labelledby="cap-when" className="when-group" onKeyDown={rovingKeys}>
             {(['now', 'tonight', 'after'] as When[]).filter((w) => w !== 'tonight' || tonight).map((w) => (
-              <button type="button" key={w} role="radio" aria-checked={when === w} onClick={() => setWhen(w)}>
+              <button type="button" key={w} role="radio" aria-checked={when === w} tabIndex={when === w ? 0 : -1} onClick={() => setWhen(w)}>
                 <Icon d={w === 'now' ? P.play : w === 'tonight' ? P.moon : P.queue} size={13} sw={2} />
                 {w === 'now' ? 'Start now' : w === 'tonight' ? `${tonight?.name ?? 'Tonight'} ${tonight?.schedule?.start ?? ''}` : 'After current downloads'}
               </button>

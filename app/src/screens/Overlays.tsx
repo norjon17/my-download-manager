@@ -83,8 +83,8 @@ function RefreshLink({ id, onClose }: { id: Id; onClose: () => void }) {
         <h1>Refresh link</h1>
         <p className="c3">Paste a fresh link for <b className="c1">{d?.fileName}</b> (from {d ? hostOf(d.url) : ''}). It must point to the same file.</p>
         <label className="field-label" htmlFor="refresh-url">New link</label>
-        <input id="refresh-url" className="field mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" autoFocus />
-        {err && <p className="tone-bad" role="alert">{err}</p>}
+        <input id="refresh-url" className="field mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" autoFocus aria-invalid={!!err} aria-describedby={err ? 'refresh-err' : undefined} />
+        {err && <p id="refresh-err" className="tone-bad" role="alert">{err}</p>}
         <footer>
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
           <button className="btn-primary" disabled={!url.trim()}>Use this link</button>
@@ -108,9 +108,9 @@ function SpeedLimitDialog({ onClose }: { onClose: () => void }) {
     <Modal label="Custom speed limit" width={420} height={230} onClose={onClose}>
       <form className="small-dialog" onSubmit={(e) => { e.preventDefault(); if (ok) void save(mb === '' ? null : Math.round(value * 1048576)); }}>
         <h1>Global speed limit</h1>
-        <p className="c3">Applies to all downloads together. Leave empty for no limit.</p>
+        <p id="limit-hint" className={ok ? 'c3' : 'tone-bad'}>{ok ? 'Applies to all downloads together. Leave empty for no limit.' : 'Enter a number above 0, or leave it empty for no limit.'}</p>
         <label className="field-label" htmlFor="limit-mb">Maximum speed (MB/s)</label>
-        <input id="limit-mb" className="field mono" inputMode="decimal" value={mb} onChange={(e) => setMb(e.target.value)} autoFocus aria-invalid={!ok} />
+        <input id="limit-mb" className="field mono" inputMode="decimal" value={mb} onChange={(e) => setMb(e.target.value)} autoFocus aria-invalid={!ok} aria-describedby="limit-hint" />
         <footer>
           <button type="button" className="btn ghost" onClick={() => save(null)}>Turn off</button>
           <span className="grow" />

@@ -15,7 +15,10 @@ input, textarea, select { user-select: text; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.5; }
-:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }
+/* Controls that sit against a clipping edge (window corner, tab strip, segmented well) get the ring inside. */
+.winctl button:focus-visible, .traffic button:focus-visible, .tabs button:focus-visible, .mode-tabs button:focus-visible,
+.segmented button:focus-visible, .when-group button:focus-visible, .qual-row:focus-visible, .radio-card:focus-visible { outline-offset: -2px; }
 h1, h2 { font-weight: 600; }
 code { font-family: var(--mono); font-size: 0.92em; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -60,7 +63,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
 kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line2); color: var(--ink3); }
 .grad-num {
   font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1;
-  background: var(--acc-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
+  background: var(--acc-grad-ink, var(--acc-grad)); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 
 /* ---------- buttons & controls ---------- */
@@ -270,7 +273,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .t-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 84px 200px 90px 74px 96px; gap: 12px; align-items: center; padding: 0 16px; }
 .t-head { height: 30px; flex: none; font-size: var(--f11); color: var(--ink3); border-bottom: 1px solid var(--line); }
 .t-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 32px; outline: none; }
-.t-body:focus-visible { box-shadow: inset 0 0 0 2px var(--acc-ring); }
+.t-body:focus-visible { box-shadow: inset 0 0 0 2px var(--acc-ink); }
 .t-item {
   position: absolute; top: 0; left: 0; right: 0; height: var(--row-h); border-bottom: 1px solid var(--line); font-size: var(--f13);
 }
@@ -355,7 +358,8 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 @keyframes slide-in { from { opacity: 0; transform: translateY(8px); } }
 
 .dialog-win { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--canvas); }
-.dialog-body { position: absolute; inset: 0; display: flex; flex-direction: column; }
+/* Scrolls only when zoomed past the window (200 %): header and footer stay reachable. */
+.dialog-body { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: auto; }
 .dialog-body.pad { padding: 12px 22px 18px; }
 .titlebar { height: 40px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 0 0 14px; }
 .titlebar .traffic { padding: 0; margin-right: 6px; }
@@ -365,18 +369,18 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .titlebar .edge.winctl-win { margin: -12px -22px 0 0; }
 .titlebar .edge.winctl-linux, .titlebar .edge.winctl-unified { margin: 0 -8px 0 0; }
 .dlg-title { margin: 0; font-size: var(--f17); letter-spacing: -0.02em; }
-.dlg-foot { display: flex; align-items: center; gap: 8px; flex: none; padding-top: 12px; }
+.dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; padding-top: 12px; }
 .small-dialog {
   height: 100%; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px;
   background: var(--gs-bg); backdrop-filter: var(--gs-filter); -webkit-backdrop-filter: var(--gs-filter); border: 1px solid var(--gs-border);
-  border-radius: 14px;
+  border-radius: 14px; overflow: auto;
 }
 [data-theme='dark'] .small-dialog, :root .small-dialog { background-color: rgb(24, 25, 34); }
 [data-theme='light'] .small-dialog { background-color: rgb(246, 247, 250); }
 .small-dialog h1 { margin: 0; font-size: var(--f16); }
 .small-dialog p { margin: 0; font-size: var(--f12); line-height: 1.45; }
 .small-dialog footer { margin-top: auto; display: flex; gap: 8px; justify-content: flex-end; }
-.link-list { flex: 1; min-height: 0; overflow-y: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); }
+.link-list { flex: 1; min-height: 120px; overflow-y: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); }
 .link-row { padding: 7px 10px; border-bottom: 1px solid var(--line); }
 
 /* ---------- progress ---------- */
@@ -388,7 +392,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
   border-bottom: 2px solid transparent; margin-bottom: -1px;
 }
 .tabs button[aria-selected='true'] { color: var(--ink); font-weight: 600; border-bottom-color: var(--acc); }
-.pg-panel { flex: 1; min-height: 0; padding: 16px 22px; overflow-y: auto; }
+.pg-panel { flex: 1; min-height: 160px; padding: 16px 22px; overflow-y: auto; }
 .pg-pct { display: flex; align-items: baseline; gap: 4px; }
 .pg-pct .grad-num { font-size: calc(44px * var(--ts)); line-height: 1; letter-spacing: -0.035em; }
 .pg-pct > span:last-child { font-size: var(--f20); font-weight: 600; color: var(--ink2); }
@@ -438,6 +442,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .cmd-item { min-height: 36px; border-radius: 9px; display: flex; align-items: center; gap: 12px; padding: 4px 10px; cursor: pointer; }
 .cmd-item.big { min-height: 44px; }
 .cmd-item[aria-selected='true'] { background: var(--acc-hl); box-shadow: inset 0 0 0 1px var(--acc-ring); }
+.cmd-item[aria-selected='true'] .c3 { color: var(--ink2); } /* ink3 drops under 4.5:1 on the highlight */
 .cmd-orb { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: linear-gradient(140deg, var(--acc), var(--acc-2)); flex: none; }
 .cmd-tile { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--btn); color: var(--ink2); flex: none; }
 .cmd-ico { width: 28px; display: flex; justify-content: center; color: var(--ink2); flex: none; }
@@ -445,6 +450,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 
 /* ---------- settings ---------- */
 .settings-win .sheet { left: 228px; overflow-y: auto; display: block; padding-bottom: 24px; }
+.set-nav { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
 .set-title { font-weight: 600; font-size: var(--f15); letter-spacing: -0.01em; padding: 4px 8px 10px; }
 .search-field {
   height: 30px; margin-bottom: 8px; border-radius: 8px; border: 1px solid var(--line2); background: var(--well); color: var(--ink3);
@@ -503,7 +509,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .vid-head .winctl-win { align-self: flex-start; }
 .vid-head .winctl-win button:last-child { border-top-right-radius: 13px; }
 .vid-head .winctl-linux { margin-right: 16px; }
-.vid-main { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 0 16px; }
+.vid-main { flex: 1; min-height: 280px; display: flex; gap: 16px; padding: 0 16px; }
 .vid-left { width: 380px; flex: none; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-bottom: 8px; }
 .thumb { position: relative; width: 100%; height: 214px; flex: none; border-radius: 12px; overflow: hidden; background: radial-gradient(400px 220px at 30% 20%, #23304f, #0b0d14 70%); border: 1px solid var(--line2); }
 .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -553,4 +559,28 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 @media (max-width: 1100px) {
   .t-row { grid-template-columns: 30px minmax(0, 1fr) 76px 160px 84px 64px; }
   .t-row > .added { display: none; }
+}
+
+/* ---------- 200 % zoom: the 1280×800 window is 640×400 CSS px (the windows' minimum sizes keep these out of 100 %) ---------- */
+@media (max-width: 800px) {
+  .sidebar { width: 184px; }
+  .sidebar.narrow { width: 172px; }
+  .sheet { left: 200px; }
+  .settings-win .sheet { left: 188px; }
+  .main-head .island { display: none; } /* same as the Downloading view in the sidebar */
+  .t-row { grid-template-columns: 30px minmax(0, 1fr) 140px; }
+  .t-row > .r { display: none; } /* size, speed, time left, added: all in the row's details (Enter) */
+  .filter-bar { flex-wrap: wrap; }
+  .status-bar { gap: 12px; white-space: nowrap; }
+  .main-head h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-bar > :not(.pop-wrap) { min-width: 0; overflow: hidden; white-space: nowrap; flex-shrink: 1; }
+  .vid-main { flex: none; flex-direction: column; }
+  .vid-left { width: auto; overflow: visible; }
+  .vid-right { overflow: visible; }
+}
+@media (max-width: 600px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 520px) {
+  .speed-panel { display: none; } /* total speed stays in the status bar */
 }

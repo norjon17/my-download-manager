@@ -70,7 +70,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', on);
   }, []);
   const [name, param] = route;
-  useEffect(() => document.documentElement.setAttribute('data-route', name), [name]);
+  useEffect(() => { document.documentElement.setAttribute('data-route', name); }, [name]);
   switch (name) {
     case 'progress':
       return <Progress id={Number(param)} />;

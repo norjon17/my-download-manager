@@ -2,7 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { api, copyText } from '../api';
 import type { Download, Id } from '../api/types';
-import { FileIcon } from '../components/ui';
+import { FileIcon, useMenu } from '../components/ui';
 import { Icon } from '../lib/icons';
 import { formatAdded, formatBytes, formatEta, formatSpeed, percent } from '../lib/format';
 import { kbd } from '../lib/os';
@@ -21,7 +21,7 @@ export function DownloadTable() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowH = ROW[ui.density];
   const v = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => rowH, overscan: 8 });
-  useEffect(() => v.measure(), [rowH, v]);
+  useEffect(() => { v.measure(); }, [rowH, v]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   const sel = new Set(selected);
@@ -48,6 +48,11 @@ export function DownloadTable() {
       if (e.shiftKey) set({ selected: [...new Set([...selected, id])], anchor: id });
       else set({ selected: [id], anchor: id });
       v.scrollToIndex(j);
+    } else if ((e.key === 'Home' || e.key === 'End') && rows.length) {
+      e.preventDefault();
+      const j = e.key === 'Home' ? 0 : rows.length - 1;
+      set({ selected: [rows[j].id], anchor: rows[j].id });
+      v.scrollToIndex(j);
     } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault();
       set({ selected: rows.map((r) => r.id) });
@@ -58,8 +63,9 @@ export function DownloadTable() {
       void pauseResume(selected);
     } else if ((e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) && selected.length) {
       set({ overlay: { kind: 'confirm', ids: selected, deleteFile: e.shiftKey } });
-    } else if (e.key === 'ContextMenu' && selected.length) {
-      const r = (e.target as HTMLElement).getBoundingClientRect();
+    } else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && selected.length) {
+      e.preventDefault();
+      const r = (document.getElementById(`row-${anchor}`) ?? (e.target as HTMLElement)).getBoundingClientRect();
       setMenu({ x: r.left + 40, y: r.top + 40 });
     }
   };
@@ -116,12 +122,18 @@ const Row = memo(function Row({ d, top, index, selected, onClick, onDouble, onMe
   const st = statusView(d);
   const pct = d.status === 'completed' ? 100 : percent(d.downloaded, d.size);
   const active = isActive(d);
+  const speed = d.status === 'downloading' ? formatSpeed(d.speed) : '';
+  const eta = active ? formatEta(d.etaSecs) : '';
+  // The name stays stable; the 4 Hz numbers go in the description, which screen readers do not re-announce.
+  const desc = [d.status === 'converting' ? '' : formatBytes(d.size), d.status === 'completed' ? '' : `${Math.floor(pct)}%`, speed, eta && `${eta} left`, `added ${formatAdded(d.addedAt)}`].filter(Boolean).join(', ');
   return (
     <div
       id={`row-${d.id}`}
       role="row"
       aria-rowindex={index + 1}
       aria-selected={selected}
+      aria-label={`${d.fileName}, ${st.label}`}
+      aria-describedby={`row-${d.id}-desc`}
       className={`t-row t-item ${selected ? 'sel' : ''} ${d.status}`}
       style={{ transform: `translateY(${top}px)` }}
       onClick={(e) => onClick(e, d)}
@@ -129,6 +141,7 @@ const Row = memo(function Row({ d, top, index, selected, onClick, onDouble, onMe
       onContextMenu={onMenu}
     >
       {active && <span className="fill" aria-hidden="true" style={{ width: `${pct}%` }} />}
+      <span id={`row-${d.id}-desc`} hidden>{desc}</span>
       <span role="gridcell"><FileIcon name={d.fileName} category={d.category} size="md" /></span>
       <span role="gridcell" className="name-cell">
         <span className="name">{d.fileName}</span>
@@ -142,8 +155,8 @@ const Row = memo(function Row({ d, top, index, selected, onClick, onDouble, onMe
         </span>
         <span className="bar"><span className={`bar-in tone-${st.tone}`} style={{ width: `${pct}%` }} /></span>
       </span>
-      <span role="gridcell" className={`r mono ${active ? '' : 'c3'}`}>{d.status === 'downloading' ? formatSpeed(d.speed) : d.status === 'completed' ? '' : '—'}</span>
-      <span role="gridcell" className="r mono c2">{active ? formatEta(d.etaSecs) : d.status === 'completed' ? '' : '—'}</span>
+      <span role="gridcell" className={`r mono ${active ? '' : 'c3'}`}>{speed || (d.status === 'completed' ? '' : '—')}</span>
+      <span role="gridcell" className="r mono c2">{eta || (d.status === 'completed' ? '' : '—')}</span>
       <span role="gridcell" className="r c3 added">{formatAdded(d.addedAt)}</span>
     </div>
   );
@@ -165,14 +178,14 @@ function StatusBar() {
           Speed limit: {settings?.speedLimit ? formatSpeed(settings.speedLimit) : 'Off'}
         </button>
         {limitMenu && (
-          <div role="menu" className="menu glass-strong up" onMouseLeave={() => setLimitMenu(false)}>
+          <LimitMenu onClose={() => setLimitMenu(false)}>
             {limits.map(([label, v]) => (
               <button key={label} role="menuitemradio" aria-checked={(settings?.speedLimit ?? null) === v} onClick={() => { void saveSettings({ speedLimit: v }); setLimitMenu(false); }}>
-                <span className="check">{(settings?.speedLimit ?? null) === v ? '✓' : ''}</span>{label}
+                <span className="check" aria-hidden="true">{(settings?.speedLimit ?? null) === v ? '✓' : ''}</span>{label}
               </button>
             ))}
             <button role="menuitem" onClick={() => { setLimitMenu(false); set({ overlay: { kind: 'limit' } }); }}><span className="check" />Custom…</button>
-          </div>
+          </LimitMenu>
         )}
       </span>
       {q && <span>{q.name} · {inQ.filter(isActive).length} of {inQ.length}</span>}
@@ -186,14 +199,20 @@ function StatusBar() {
   );
 }
 
+function LimitMenu({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const onKey = useMenu(ref, onClose);
+  return <div ref={ref} role="menu" aria-label="Speed limit" className="menu glass-strong up" onMouseLeave={onClose} onKeyDown={onKey}>{children}</div>;
+}
+
 function ContextMenu({ x, y, onClose, openProgress }: { x: number; y: number; onClose: () => void; openProgress: (id: Id) => void }) {
   const items = useDownloads((s) => s.items);
   const { selected, set } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const list = selected.map((id) => items[id]).filter(Boolean);
   const one = list.length === 1 ? list[0] : null;
+  const onKey = useMenu(ref, onClose);
   useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
     window.addEventListener('mousedown', close);
     return () => window.removeEventListener('mousedown', close);
@@ -212,15 +231,6 @@ function ContextMenu({ x, y, onClose, openProgress }: { x: number; y: number; on
     null,
     ['Properties', () => one && openProgress(one.id), !one],
   ];
-  const onKey = (e: React.KeyboardEvent) => {
-    const btns = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
-    const i = btns.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === 'Escape') onClose();
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      btns[(i + (e.key === 'ArrowDown' ? 1 : btns.length - 1)) % btns.length]?.focus();
-    }
-  };
   return (
     <div ref={ref} role="menu" aria-label="Download actions" className="menu glass-strong ctx" style={{ left: Math.min(x, innerWidth - 230), top: Math.min(y, innerHeight - 320) }} onKeyDown={onKey}>
       {entries.map((e, i) =>

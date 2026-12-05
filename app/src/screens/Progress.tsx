@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, windowAction } from '../api';
 import type { AfterDone, Id } from '../api/types';
-import { FileIcon, SpeedWave, Switch, TrafficLights, WinControls } from '../components/ui';
+import { FileIcon, SpeedWave, Switch, TrafficLights, WinControls, rovingKeys } from '../components/ui';
 import { doneBy, formatBytes, formatEta, formatSpeed, percent } from '../lib/format';
 import { isActive, statusView } from '../lib/status';
 import { useApp } from '../store/app';
@@ -88,9 +88,9 @@ export function Progress({ id, onClose }: { id: Id; onClose?: () => void }) {
 
         {details && (
           <>
-            <div role="tablist" aria-label="Download details" className="tabs">
+            <div role="tablist" aria-label="Download details" className="tabs" onKeyDown={rovingKeys}>
               {TABS.map(([t, label]) => (
-                <button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="pg-panel" onClick={() => setTab(t)}>{label}</button>
+                <button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} aria-controls="pg-panel" onClick={() => setTab(t)}>{label}</button>
               ))}
             </div>
             <div className="pg-panel" id="pg-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
@@ -173,7 +173,7 @@ export function Progress({ id, onClose }: { id: Id; onClose?: () => void }) {
                   </div>
                   <div style={{ opacity: limitMB != null ? 1 : 0.4 }}>
                     <label className="row-between" htmlFor="limit-range"><span className="f12 c2">Maximum speed</span><span className="mono f18 fw500">{limitMB != null ? `${limitMB.toFixed(0)} MB/s` : 'Off'}</span></label>
-                    <input id="limit-range" type="range" className="range" min={1} max={50} value={limitMB ?? 10} disabled={limitMB == null} onChange={(e) => setLimit(Number(e.target.value))} style={{ ['--p' as string]: `${(((limitMB ?? 10) - 1) / 49) * 100}%` }} />
+                    <input id="limit-range" type="range" className="range" min={1} max={50} value={limitMB ?? 10} disabled={limitMB == null} aria-valuetext={`${limitMB ?? 10} MB/s`} onChange={(e) => setLimit(Number(e.target.value))} style={{ ['--p' as string]: `${(((limitMB ?? 10) - 1) / 49) * 100}%` }} />
                     <div className="row-between mono f11 c3 mt6"><span>1 MB/s</span><span>50 MB/s</span></div>
                     <div className="row gap8 mt16">
                       {PRESETS.map((p) => <button key={p} className="chip" aria-pressed={limitMB === p} disabled={limitMB == null} onClick={() => setLimit(p)}>{p} MB/s</button>)}
@@ -183,9 +183,9 @@ export function Progress({ id, onClose }: { id: Id; onClose?: () => void }) {
               )}
 
               {tab === 'done' && (
-                <div role="radiogroup" aria-label="When this download finishes" className="col gap6">
+                <div role="radiogroup" aria-label="When this download finishes" className="col gap6" onKeyDown={rovingKeys}>
                   {DONE_OPTS.map(([label, sub], i) => (
-                    <button key={label} role="radio" aria-checked={onDone === i} className="radio-card" onClick={() => pickDone(i)}>
+                    <button key={label} role="radio" aria-checked={onDone === i} tabIndex={onDone === i ? 0 : -1} className="radio-card" onClick={() => pickDone(i)}>
                       <span className="radio-dot" aria-hidden="true" />
                       <span><span className="block fw500">{label}</span><span className="block f12 c3 mt1">{i === 2 ? d.dir : sub}</span></span>
                     </button>
@@ -198,7 +198,7 @@ export function Progress({ id, onClose }: { id: Id; onClose?: () => void }) {
 
         <footer className="pg-foot">
           <span className="grow f12 c3 row gap6"><span className={`dot ${d.resumable === false ? 'warn' : 'ok'}`} aria-hidden="true" />{d.resumable === false ? 'Resume not supported · pausing restarts it' : 'Resume supported · safe to pause'}</span>
-          <button className="btn" onClick={() => setDetails(!details)}>{details ? 'Hide details' : 'Show details'}</button>
+          <button className="btn" aria-expanded={details} onClick={() => setDetails(!details)}>{details ? 'Hide details' : 'Show details'}</button>
           {d.status === 'completed' ? (
             <button className="btn-primary" onClick={() => api.openFile(id)}>Open</button>
           ) : active || d.status === 'queued' ? (

@@ -57,7 +57,7 @@
   --canvas: #07080b;
   --ink: #eef0f6;
   --ink2: #b3b9c7;
-  --ink3: #8b93a5;
+  --ink3: #949cac; /* 4.5:1 on a card over Liquid glass at the ambient peak (was #8b93a5) */
   --sheet: #0d0e13;
   --raised: #13141b;
   --well: #1c1e27;
@@ -101,7 +101,7 @@
   --canvas: #e4e7ee;
   --ink: #1b2030;
   --ink2: #4c5568;
-  --ink3: #5f6779;
+  --ink3: #5a6273; /* 4.5:1 on Liquid glass at the ambient peak (was #5f6779) */
   --sheet: #fbfbfd;
   --raised: #f3f5f9;
   --well: #e6e9f0;
@@ -111,12 +111,12 @@
   --seg-on: #ffffff;
   --line: rgba(20, 28, 48, 0.08);
   --line2: rgba(20, 28, 48, 0.13);
-  --ok: #0f8a4e;
+  --ok: #0c7140; /* was #0f8a4e: 4.2:1 even on the sheet */
   --ok-bar: rgba(15, 138, 78, 0.45);
-  --warn: #8a5000;
+  --warn: #834c00;
   --warn-bg: rgba(178, 106, 0, 0.1);
   --warn-line: rgba(178, 106, 0, 0.3);
-  --bad: #c9262c;
+  --bad: #bd2429;
   --island: #1b2030;
   --island-ink: #f3f5fa;
   --island-ink2: #a9b1c4;

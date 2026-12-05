@@ -87,3 +87,22 @@
 .ambient.dialog {
   background: var(--ambient-dialog);
 }
+
+/* prefers-contrast: more → stronger borders and secondary text (controls reach 3:1 against their fill).
+   :root[data-theme][data-glass] outranks the material rules above. */
+@media (prefers-contrast: more) {
+  :root[data-theme='dark'][data-glass] {
+    --line: rgba(255, 255, 255, 0.2);
+    --line2: rgba(255, 255, 255, 0.38);
+    --ink3: var(--ink2);
+    --g-border: var(--line2);
+    --gs-border: var(--line2);
+  }
+  :root[data-theme='light'][data-glass] {
+    --line: rgba(20, 28, 48, 0.24);
+    --line2: rgba(20, 28, 48, 0.5);
+    --ink3: var(--ink2);
+    --g-border: var(--line2);
+    --gs-border: var(--line2);
+  }
+}

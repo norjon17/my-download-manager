@@ -29,6 +29,14 @@ export function CommandBar({ onClose }: { onClose: () => void }) {
   const items = useDownloads((s) => s.items);
   const { settings, queues, ui, set, open, saveSettings, saveUi } = useApp();
 
+  // Focus goes back to where it was when the bar closes (unless a command moved it on, e.g. into a dialog).
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => {
+      if (!document.activeElement || document.activeElement === document.body) opener?.focus?.();
+    };
+  }, []);
+
   useEffect(() => {
     api.readClipboard().then((t) => {
       if (t && extractUrls(t).length) {
@@ -91,11 +99,12 @@ export function CommandBar({ onClose }: { onClose: () => void }) {
     return out;
   }, [q, items, settings, queues, ui.theme, onClose, set, open, saveSettings, saveUi]);
 
-  useEffect(() => setActive(0), [q]);
-  useEffect(() => listRef.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' }), [active]);
+  useEffect(() => { setActive(0); }, [q]);
+  useEffect(() => { listRef.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' }); }, [active]);
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose();
+    else if (e.key === 'Tab') e.preventDefault(); // modal: the input is the only stop
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : entries.length - 1)) % Math.max(1, entries.length));
@@ -114,7 +123,7 @@ export function CommandBar({ onClose }: { onClose: () => void }) {
           <label htmlFor="cmdq" className="sr-only">Search or paste a link</label>
           <input
             id="cmdq" autoFocus value={q} placeholder="Search downloads, run a command or paste a link" autoComplete="off" spellCheck={false}
-            role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-activedescendant={entries.length ? `cmd-${active}` : undefined}
+            role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="cmd-list" aria-activedescendant={entries.length ? `cmd-${active}` : undefined}
             onChange={(e) => { setQ(e.target.value); setPasted(false); }}
           />
           {pasted && <span className="paste-chip"><Icon d={P.clipboard} size={12} sw={2.2} />Paste detected</span>}

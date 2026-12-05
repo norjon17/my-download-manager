@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, inTauri, onShell } from '../api';
 import type { Download, Id } from '../api/types';
-import { FileIcon, Ring, SpeedWave, TrafficLights, WinControls } from '../components/ui';
+import { FileIcon, Ring, SpeedWave, TrafficLights, WinControls, useCalm } from '../components/ui';
 import { P, Icon } from '../lib/icons';
 import { clock, doneBy, formatBytes, formatEta, formatSpeed, partOfDay, splitBytes } from '../lib/format';
 import { DROP_KEY, urlsFromDrop } from '../lib/links';
@@ -108,7 +108,7 @@ export function Main() {
   return (
     <div className="win main-win" onDragEnter={onDragEnter} onDragOver={(e) => e.preventDefault()} onDragLeave={onDragLeave} onDrop={onDrop}>
       <div className="ambient" />
-      <aside className="sidebar glass" aria-label="Library">
+      <aside className="sidebar glass" aria-label="Sidebar">
         <TrafficLights />
         <div className="brand" data-tauri-drag-region>
           <span className="logo" aria-hidden="true"><Icon d={P.download} size={16} sw={2.4} color="#fff" /></span>
@@ -124,7 +124,7 @@ export function Main() {
         </button>
 
         <nav aria-label="Library" className="side-nav">
-          <div className="side-h">LIBRARY</div>
+          <div className="side-h" role="heading" aria-level={2}>LIBRARY</div>
           {VIEWS.map(([v, label, d]) => (
             <button key={v} className="side-item" aria-current={view === v && !category && queueId == null ? 'page' : undefined} onClick={() => pick({ view: v })}>
               <Icon d={d} />
@@ -132,7 +132,7 @@ export function Main() {
               <span className="count">{v === 'all' ? c.all : c[v]}</span>
             </button>
           ))}
-          <div className="side-h">CATEGORIES</div>
+          <div className="side-h" role="heading" aria-level={2}>CATEGORIES</div>
           {(settings?.categories ?? []).map((cat) => (
             <button key={cat.name} className="side-item" aria-current={category === cat.name ? 'page' : undefined} onClick={() => pick({ category: cat.name })}>
               <Icon d={CAT_ICON[typeKey(cat.name)]} color={`var(--t-${typeKey(cat.name)})`} />
@@ -140,7 +140,7 @@ export function Main() {
               <span className="count">{c.cat[cat.name] ?? 0}</span>
             </button>
           ))}
-          <div className="side-h">QUEUES</div>
+          <div className="side-h" role="heading" aria-level={2}>QUEUES</div>
           {queues.map((q) => (
             <button key={q.id} className="side-item" aria-current={queueId === q.id ? 'page' : undefined} onClick={() => pick({ queueId: q.id })}>
               <Icon d={q.schedule ? P.moon : P.queue} />
@@ -160,6 +160,7 @@ export function Main() {
       </main>
 
       <Toasts />
+      <FailAnnouncer />
       <AfterDoneBanner />
       {commandOpen && <CommandBar onClose={() => set({ commandOpen: false })} />}
       <Overlays />
@@ -182,9 +183,9 @@ function DriveCard({ bytes }: { bytes: Record<string, number> }) {
   return (
     <div className="drive-card">
       <div className="drive-top"><span>Downloads</span><span className="mono">{formatBytes(total)}</span></div>
-      <div className="drive-bar" aria-hidden="true">
+      <div className="drive-bar" role="img" aria-label={Object.entries(bytes).map(([cat, b]) => `${cat} ${formatBytes(b)}`).join(', ')}>
         {Object.entries(bytes).map(([cat, b]) => (
-          <span key={cat} style={{ width: `${(b / Math.max(1, total)) * 100}%`, background: `var(--t-${typeKey(cat)})` }} />
+          <span key={cat} title={`${cat} · ${formatBytes(b)}`} style={{ width: `${(b / Math.max(1, total)) * 100}%`, background: `var(--t-${typeKey(cat)})` }} />
         ))}
       </div>
     </div>
@@ -240,7 +241,7 @@ function SpeedPanel() {
   const items = useDownloads((s) => s.items);
   const limit = useApp((s) => s.settings?.speedLimit);
   const prev = useRef(new Map<string, number>());
-  const bars = useMemo(() => {
+  const bars = useCalm(useMemo(() => {
     // Per-connection rate = bytes a live segment gained since the last tick.
     const next = new Map<string, number>();
     const rates: number[] = [];
@@ -260,7 +261,7 @@ function SpeedPanel() {
     prev.current = next;
     const max = Math.max(1, ...rates);
     return rates.slice(0, 28).map((r) => Math.max(4, (r / max) * 48));
-  }, [items]);
+  }, [items]));
   const [num, unit] = splitBytes(totalSpeed);
   const peak = Math.max(0, ...history);
   return (
@@ -292,8 +293,8 @@ function FilterBar({ c }: { c: ReturnType<typeof counts> }) {
         <button key={v} className="chip" aria-pressed={view === v} onClick={() => set({ view: v, selected: [] })}>{label} {n}</button>
       ))}
       <span className="grow" />
-      <button className="link-btn" onClick={() => set({ sort: next[sort] })} aria-label={`Sort by ${sort}, click to change`}>
-        Sort: {sort[0].toUpperCase() + sort.slice(1)} {sort === 'name' ? '↑' : '↓'}
+      <button className="link-btn" onClick={() => set({ sort: next[sort] })}>
+        Sort: {sort[0].toUpperCase() + sort.slice(1)} <span aria-hidden="true">{sort === 'name' ? '↑' : '↓'}</span><span className="sr-only">{sort === 'name' ? 'ascending' : 'descending'}</span>
       </button>
     </nav>
   );
@@ -304,19 +305,24 @@ function Toasts() {
   const dismiss = useDownloads((s) => s.dismissFinished);
   const notifyOn = useApp((s) => s.settings?.notifyOnComplete ?? true);
   const seen = useRef(new Set<Id>());
+  // A toast under the pointer or holding focus stays until it is left.
+  const hold = useRef(new Set<Id>());
   // In-app toast only; the shell sends the OS notification.
   useEffect(() => {
+    const later = (id: Id) => setTimeout(() => (hold.current.has(id) ? later(id) : dismiss(id)), 8000);
     for (const d of finished) {
       if (seen.current.has(d.id)) continue;
       seen.current.add(d.id);
-      setTimeout(() => dismiss(d.id), 8000);
+      later(d.id);
     }
   }, [finished, dismiss]);
   if (!notifyOn) return null;
   return (
     <div className="toasts" aria-live="polite">
       {finished.map((d) => (
-        <section key={d.id} className="toast glass-strong" aria-label="Download finished">
+        <section key={d.id} className="toast glass-strong" aria-label="Download finished"
+          onMouseEnter={() => hold.current.add(d.id)} onMouseLeave={() => hold.current.delete(d.id)}
+          onFocus={() => hold.current.add(d.id)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && hold.current.delete(d.id)}>
           <FileIcon name={d.fileName} category={d.category} size="lg" />
           <div className="grow min0">
             <div className="toast-ok"><Icon d={P.tick} size={12} sw={2.6} />Download finished</div>
@@ -332,6 +338,20 @@ function Toasts() {
       ))}
     </div>
   );
+}
+
+/** Polite announcement when a download fails (completions are announced by the toasts). */
+function FailAnnouncer() {
+  const items = useDownloads((s) => s.items);
+  const prev = useRef<Record<Id, Download['status']>>({});
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    const list = Object.values(items);
+    const failed = list.filter((d) => d.status === 'failed' && prev.current[d.id] && prev.current[d.id] !== 'failed');
+    prev.current = Object.fromEntries(list.map((d) => [d.id, d.status]));
+    if (failed.length) setMsg(failed.map((d) => `Download failed: ${d.fileName}${d.error ? `, ${d.error}` : ''}`).join('. '));
+  }, [items]);
+  return <div className="sr-only" role="status">{msg}</div>;
 }
 
 function AfterDoneBanner() {

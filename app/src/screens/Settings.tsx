@@ -28,9 +28,11 @@ export function SettingsScreen({ section, onClose }: { section?: string; onClose
   const [cur, setCur] = useState(() => section ?? localStorage.getItem('dm.settings.section') ?? 'Appearance');
   const [q, setQ] = useState('');
   const { settings, saveUi } = useApp();
-  useEffect(() => localStorage.removeItem('dm.settings.section'), []);
+  useEffect(() => { localStorage.removeItem('dm.settings.section'); }, []);
   const nav = NAV.filter(([l, , k]) => !q || `${l} ${k}`.toLowerCase().includes(q.toLowerCase()));
   const close = onClose ?? (() => void windowAction('close'));
+  // In the main window (browser) Settings is a dialog over the main landmark: no second <main>.
+  const Main = onClose ? 'section' : 'main';
 
   return (
     <div className="win settings-win">
@@ -42,7 +44,7 @@ export function SettingsScreen({ section, onClose }: { section?: string; onClose
           <Icon d={P.search} size={14} sw={2} />
           <input type="search" aria-label="Search settings" placeholder="Search settings" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <nav className="col gap2">
+        <nav className="col gap2 set-nav">
           {nav.map(([label, d]) => (
             <button key={label} className="side-item tall" aria-current={cur === label ? 'page' : undefined} onClick={() => setCur(label)}>
               <Icon d={d} /><span>{label}</span>
@@ -51,10 +53,10 @@ export function SettingsScreen({ section, onClose }: { section?: string; onClose
         </nav>
         <button className="btn ghost-line mt-auto" onClick={() => saveUi({ ...DEFAULT_UI, video: useApp.getState().ui.video })}>Reset appearance to defaults</button>
       </aside>
-      <main className="sheet set-sheet" aria-label={cur}>
+      <Main className="sheet set-sheet" aria-label={cur}>
         <div className="set-ctl" data-tauri-drag-region><WinControls onClose={close} /></div>
         {!settings ? <p className="pad c3">Loading…</p> : <Section name={cur} settings={settings} />}
-      </main>
+      </Main>
     </div>
   );
 }
@@ -80,13 +82,13 @@ function Row({ label, hint, children, htmlFor }: { label: string; hint?: ReactNo
   );
 }
 
-function FolderInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+function FolderInput({ id, value, onChange, label }: { id: string; value: string; onChange: (v: string) => void; label: string }) {
   const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
+  useEffect(() => { setV(value); }, [value]);
   return (
     <span className="row gap6 w320">
-      <input id={id} className="field mono grow min0" value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onChange(v)} />
-      <button className="btn sm" onClick={async () => { const f = await api.pickFolder(); if (f) onChange(f); }}><Icon d={P.folder} size={13} />Browse</button>
+      <input id={id} aria-label={label} className="field mono grow min0" value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onChange(v)} />
+      <button className="btn sm" aria-label={`Browse: ${label}`} onClick={async () => { const f = await api.pickFolder(); if (f) onChange(f); }}><Icon d={P.folder} size={13} />Browse</button>
     </span>
   );
 }
@@ -103,7 +105,7 @@ function Section({ name, settings: s }: { name: string; settings: Settings }) {
           <section className="set-card">
             <Autostart />
             <Row label="Watch the clipboard for links" hint="Offer to download when you copy a link"><Switch label="Watch the clipboard" on={s.clipboardWatch} onChange={(v) => save({ clipboardWatch: v })} /></Row>
-            <Row label="Default download folder" hint="Used for categories without their own folder" htmlFor="dl-dir"><FolderInput id="dl-dir" value={s.downloadDir} onChange={(v) => save({ downloadDir: v })} /></Row>
+            <Row label="Default download folder" hint="Used for categories without their own folder" htmlFor="dl-dir"><FolderInput id="dl-dir" label="Default download folder" value={s.downloadDir} onChange={(v) => save({ downloadDir: v })} /></Row>
           </section>
         </>
       );
@@ -121,7 +123,7 @@ function Section({ name, settings: s }: { name: string; settings: Settings }) {
                     <input aria-label={`${c.name} extensions`} className="field slim mono mt4" defaultValue={c.extensions.join(', ')} placeholder="everything else"
                       onBlur={(e) => upd({ extensions: e.target.value.split(/[\s,]+/).map((x) => x.replace(/^\./, '').toLowerCase()).filter(Boolean) })} />
                   </span>
-                  <FolderInput id={`cat-${i}`} value={c.dir} onChange={(dir) => upd({ dir })} />
+                  <FolderInput id={`cat-${i}`} label={`${c.name} folder`} value={c.dir} onChange={(dir) => upd({ dir })} />
                 </div>
               );
             })}
@@ -259,7 +261,7 @@ function Scheduler() {
 
 function QueueCard({ q }: { q: Queue }) {
   const [d, setD] = useState(q);
-  useEffect(() => setD(q), [q]);
+  useEffect(() => { setD(q); }, [q]);
   const dirty = JSON.stringify(d) !== JSON.stringify(q);
   const id = `q${q.id}`;
   return (
@@ -276,7 +278,7 @@ function QueueCard({ q }: { q: Queue }) {
             <input type="time" aria-label="Stop time" className="field w100" value={d.schedule.stop ?? ''} onChange={(e) => setD({ ...d, schedule: { ...d.schedule!, stop: e.target.value || null } })} />
             <span role="group" aria-label="Days" className="days">
               {DAYS.map((n, i) => (
-                <button key={n} aria-pressed={d.schedule!.days.includes(i)} onClick={() => setD({ ...d, schedule: { ...d.schedule!, days: d.schedule!.days.includes(i) ? d.schedule!.days.filter((x) => x !== i) : [...d.schedule!.days, i].sort() } })}>{n[0]}</button>
+                <button key={n} aria-label={n} aria-pressed={d.schedule!.days.includes(i)} onClick={() => setD({ ...d, schedule: { ...d.schedule!, days: d.schedule!.days.includes(i) ? d.schedule!.days.filter((x) => x !== i) : [...d.schedule!.days, i].sort() } })}>{n[0]}</button>
               ))}
             </span>
           </span>
