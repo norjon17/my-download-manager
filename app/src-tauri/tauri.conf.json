@@ -6,8 +6,8 @@
   "build": {
     "devUrl": "http://localhost:1420",
     "frontendDist": "../dist",
-    "beforeDevCommand": "node ../scripts/build-sidecar.mjs && npm run dev",
-    "beforeBuildCommand": "node ../scripts/build-sidecar.mjs && npm run build"
+    "beforeDevCommand": "node ../scripts/build-sidecar.mjs && node ../scripts/fetch-tools.mjs && npm run dev",
+    "beforeBuildCommand": "node ../scripts/build-sidecar.mjs && node ../scripts/fetch-tools.mjs && npm run build"
   },
   "app": {
     "macOSPrivateApi": true,
@@ -45,14 +45,25 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": ["binaries/dm-native-host"],
+    "externalBin": [
+      "binaries/dm-native-host",
+      "binaries/yt-dlp",
+      "binaries/ffmpeg",
+      "binaries/ffprobe",
+      "binaries/deno"
+    ],
+    "resources": {
+      "licenses/*": "licenses/",
+      "../../THIRD_PARTY.md": "licenses/THIRD_PARTY.md"
+    },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": { "installMode": "currentUser" }
     },
     "macOS": {
       "minimumSystemVersion": "12.0",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "entitlements": "Entitlements.plist"
     },
     "linux": {
       "deb": { "depends": ["libwebkit2gtk-4.1-0"] }

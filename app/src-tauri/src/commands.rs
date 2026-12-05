@@ -7,7 +7,7 @@ use std::sync::Arc;
 use dm_core::{
     AddRequest, CaptureRequest, Core, Download, Id, ProbeInfo, Queue, Result, Settings, Status,
 };
-use dm_media::{AudioFormat, MediaInfo};
+use dm_media::{AudioFormat, MediaInfo, ToolStatus, UpdateReport};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -114,6 +114,18 @@ pub async fn convert_file(
     kbps: u32,
 ) -> Result<Download> {
     core.convert(Path::new(&path), format, kbps).await
+}
+#[tauri::command]
+pub fn tools_status(core: CoreState<'_>) -> Vec<ToolStatus> {
+    core.tools_status()
+}
+#[tauri::command]
+pub async fn update_tools(core: CoreState<'_>) -> Result<UpdateReport> {
+    core.update_tools().await
+}
+#[tauri::command]
+pub async fn reset_tools(core: CoreState<'_>) -> Result<Vec<ToolStatus>> {
+    core.reset_tools().await
 }
 #[tauri::command]
 pub async fn answer_capture(

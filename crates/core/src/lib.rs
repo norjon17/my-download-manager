@@ -61,7 +61,12 @@ pub struct Config {
     pub download_dir: PathBuf,
     /// Start the loopback IPC server for the browser host.
     pub ipc: bool,
+    /// Run the weekly helper-program update check (`Settings::auto_update_tools`). Uses the network.
+    pub tool_updates: bool,
 }
+
+/// How often the automatic helper-program check runs.
+const TOOLS_CHECK_EVERY_MS: i64 = 7 * 24 * 3600 * 1000;
 
 const MAIN_QUEUE: Id = 1;
 const RETRY_DELAY: Duration = Duration::from_secs(30);
@@ -199,6 +204,9 @@ impl Core {
         }
         tokio::spawn(core.clone().main_loop());
         tokio::spawn(core.clone().progress_loop());
+        if config.tool_updates {
+            tokio::spawn(core.clone().tools_loop());
+        }
         Ok(core)
     }
 
@@ -491,6 +499,9 @@ impl Core {
         if s.download_dir.trim().is_empty() {
             return Err(CoreError::Invalid("download folder is empty".into()));
         }
+        let mut s = s;
+        // core-owned: a UI holding an older copy must not roll it back
+        s.tools_checked_at = self.settings().await?.tools_checked_at;
         let c = s.clone();
         self.db(move |st| st.put_settings(&c)).await?;
         self.global.set_rate(s.speed_limit);
@@ -634,6 +645,69 @@ impl Core {
         });
         self.kick.notify_one();
         Ok(d)
+    }
+
+    /// Which copy of yt-dlp / ffmpeg / deno is in use (Settings → Video → Components).
+    pub fn tools_status(&self) -> Vec<dm_media::ToolStatus> {
+        self.tools.status()
+    }
+
+    /// Check GitHub for newer helper programs and install the verified ones (the Settings button).
+    /// Fails with `MediaError::Busy` while a video job runs.
+    pub async fn update_tools(&self) -> Result<dm_media::UpdateReport> {
+        let report = self.tools.update().await?;
+        self.tools_checked(&report).await?;
+        Ok(report)
+    }
+
+    /// Delete updated copies; the built-in ones are used again.
+    pub async fn reset_tools(&self) -> Result<Vec<dm_media::ToolStatus>> {
+        self.tools.reset().await?;
+        tracing::info!("helper programs reset to the built-in copies");
+        Ok(self.tools.status())
+    }
+
+    async fn tools_checked(&self, report: &dm_media::UpdateReport) -> Result<()> {
+        for u in &report.updated {
+            tracing::info!("{} updated to {}", u.name, u.version);
+            self.emit(CoreEvent::ToolUpdated {
+                name: u.name.clone(),
+                version: u.version.clone(),
+            });
+        }
+        for e in &report.errors {
+            tracing::warn!("tool update: {e}");
+        }
+        let mut s = self.settings().await?;
+        s.tools_checked_at = Some(now_ms());
+        let c = s.clone();
+        self.db(move |st| st.put_settings(&c)).await?;
+        self.emit(CoreEvent::SettingsChanged { settings: s });
+        Ok(())
+    }
+
+    /// At start and every 15 minutes: run the weekly check when it is due. A running video
+    /// job defers it to the next round.
+    async fn tools_loop(self: Arc<Self>) {
+        let mut every = tokio::time::interval(Duration::from_secs(15 * 60));
+        loop {
+            tokio::select! {
+                _ = self.stop.cancelled() => return,
+                _ = every.tick() => {}
+            }
+            match self.settings().await {
+                Ok(s) if tools_check_due(&s, now_ms()) => {}
+                _ => continue,
+            }
+            tracing::info!("checking for helper program updates");
+            match self.update_tools().await {
+                Err(CoreError::Media(MediaError::Busy)) => {
+                    tracing::info!("tool update deferred: a video job is running")
+                }
+                Err(e) => tracing::warn!("tool update check: {e}"),
+                Ok(_) => {}
+            }
+        }
     }
 
     /// Answer to a `CoreEvent::Capture` (accepted = the browser cancels its own download).
@@ -1324,6 +1398,13 @@ fn eta(done: u64, total: Option<u64>, speed: u64) -> Option<u64> {
     (speed > 0).then(|| t.saturating_sub(done) / speed)
 }
 
+/// The automatic check is on and the last one is a week old (or never ran, or the clock jumped back).
+fn tools_check_due(s: &Settings, now: i64) -> bool {
+    s.auto_update_tools
+        && s.tools_checked_at
+            .is_none_or(|t| now - t >= TOOLS_CHECK_EVERY_MS || t > now)
+}
+
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1346,5 +1427,31 @@ mod tests {
         assert_eq!(eta(50, Some(150), 10), Some(10));
         assert_eq!(eta(50, Some(150), 0), None);
         assert_eq!(eta(50, None, 10), None);
+    }
+
+    #[test]
+    fn tools_check_is_weekly_and_optional() {
+        let mut s = rules::default_settings(Path::new("/tmp"));
+        let now = 1_800_000_000_000;
+        assert!(tools_check_due(&s, now), "never checked");
+        s.tools_checked_at = Some(now - TOOLS_CHECK_EVERY_MS + 60_000);
+        assert!(!tools_check_due(&s, now), "checked 6.99 days ago");
+        s.tools_checked_at = Some(now - TOOLS_CHECK_EVERY_MS);
+        assert!(tools_check_due(&s, now), "a week ago");
+        s.tools_checked_at = Some(now + 3_600_000);
+        assert!(tools_check_due(&s, now), "clock went back");
+        s.auto_update_tools = false;
+        assert!(!tools_check_due(&s, now), "switch off: manual button only");
+    }
+
+    /// Settings saved before these fields existed turn the automatic update on.
+    #[test]
+    fn old_settings_default_to_auto_update() {
+        let mut v = serde_json::to_value(rules::default_settings(Path::new("/tmp"))).unwrap();
+        let o = v.as_object_mut().unwrap();
+        o.remove("autoUpdateTools");
+        o.remove("toolsCheckedAt");
+        let s: Settings = serde_json::from_value(v).unwrap();
+        assert!(s.auto_update_tools && s.tools_checked_at.is_none());
     }
 }

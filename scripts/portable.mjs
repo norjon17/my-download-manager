@@ -1,10 +1,11 @@
 // After `tauri build`, collects this OS's installers into dist/ and makes the portable builds:
-//   Windows: DownloadManager_<ver>_<arch>_portable.zip  (exe + dm-native-host.exe + `portable` marker)
-//   macOS:   DownloadManager_<ver>_<arch>.app.zip       (Download Manager.app + `portable` marker)
+//   Windows: DownloadManager_<ver>_<arch>_portable.zip  (exe + sidecars: dm-native-host, yt-dlp, ffmpeg,
+//            ffprobe, deno + licenses/ + `portable` marker)
+//   macOS:   DownloadManager_<ver>_<arch>.app.zip       (Download Manager.app, tools inside, + `portable` marker)
 //   Linux:   the AppImage is the portable build (copied with the installers).
 // Usage: node scripts/portable.mjs [--target <triple>] [--debug]   (same --target as tauri build)
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,7 +41,12 @@ writeFileSync(join(stage, 'portable'), '');
 let zip;
 if (triple.includes('windows')) {
   copyFileSync(join(out, 'download-manager.exe'), join(stage, 'download-manager.exe'));
-  copyFileSync(join(root, 'app', 'src-tauri', 'binaries', `dm-native-host-${triple}.exe`), join(stage, 'dm-native-host.exe'));
+  // Tauri's externalBin files, without the triple (as the installer lays them out), and their licences.
+  for (const bin of ['dm-native-host', 'yt-dlp', 'ffmpeg', 'ffprobe', 'deno']) {
+    copyFileSync(join(root, 'app', 'src-tauri', 'binaries', `${bin}-${triple}.exe`), join(stage, `${bin}.exe`));
+  }
+  cpSync(join(root, 'app', 'src-tauri', 'licenses'), join(stage, 'licenses'), { recursive: true });
+  copyFileSync(join(root, 'THIRD_PARTY.md'), join(stage, 'licenses', 'THIRD_PARTY.md'));
   zip = join(dist, `${base}_portable.zip`);
   rmSync(zip, { force: true });
   execFileSync('tar', ['-a', '-c', '-f', zip, '-C', join(dist, '.stage'), 'DownloadManager'], { stdio: 'inherit' }); // bsdtar

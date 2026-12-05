@@ -12,6 +12,7 @@ async fn open(dir: &Path, ipc: bool) -> Arc<Core> {
         data_dir: dir.join("data"),
         download_dir: dir.join("dl"),
         ipc,
+        tool_updates: false,
     })
     .await
     .unwrap()

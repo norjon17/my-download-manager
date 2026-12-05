@@ -20,6 +20,7 @@ export function boot(): () => void {
     else if (e.type === 'queuesChanged') useApp.setState({ queues: e.queues });
     else if (e.type === 'afterDonePending') useApp.setState({ afterDone: { action: e.action, until: Date.now() + e.seconds * 1000 } });
     else if (e.type === 'capture') useApp.setState((s) => ({ captures: [...s.captures, e.request] }));
+    else if (e.type === 'toolUpdated') useApp.setState({ notice: `${e.name} updated to ${e.version}` });
   });
 
   api.getSettings().then((s) => useApp.setState({ settings: s, ui: uiOf(s.ui) }), warn('get_settings'));

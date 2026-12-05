@@ -80,17 +80,16 @@ More detail (permissions, how it works): [extension/README.md](extension/README.
 
 ### Video downloads
 
-The first time you download a video, the app fetches **yt-dlp** and checks its SHA-256 before running it. Merging video and audio and converting to MP3 also need **ffmpeg**:
+Everything video downloads need is built in: **yt-dlp**, **ffmpeg** with **ffprobe** (LGPL builds), and **Deno** (yt-dlp needs it for YouTube). Nothing to install. They make the download bigger than the app alone: about +135 MB on Windows x64 (+100 MB on ARM64), +155 MB on Linux, +95 MB for the Apple silicon DMG and +155 MB for the universal one. Installed, they take 165 MB (Apple silicon) to 430 MB (Linux x64). Versions and licences: [THIRD_PARTY.md](THIRD_PARTY.md).
 
-- **Windows:** downloaded and checked automatically.
-- **macOS:** `brew install ffmpeg`
-- **Linux:** `sudo apt install ffmpeg` (or your distribution's package)
+**Settings → Video → Components** shows which version of each is in use. **Check for updates** fetches newer releases from GitHub, checks each file's SHA-256 against the checksum file of that release, makes sure it starts, and keeps it in the app's data folder; the built-in copies stay as the fallback (**Reset to built-in**). **Update automatically** (on by default) does this once a week, never while a video is downloading.
 
 ## Privacy
 
 - The extension talks to the app only through a local connection on your own computer, protected by a random token. Web pages cannot control the app.
 - Cookies the browser hands over are used for that one download and never written to the database.
-- Nothing is sent anywhere: no accounts, no telemetry, no crash reports.
+- No accounts, no telemetry, no crash reports.
+- The only connection the app makes on its own: about once a week (with **Update automatically** on) it asks GitHub for the latest yt-dlp, ffmpeg and Deno releases and downloads newer ones. Nothing about you or your downloads is sent. Turn it off in **Settings → Video → Components**; **Check for updates** then does it only when you click.
 - **Logs stay on your computer** (`logs/` in the app's data folder, at most about 10 MB). To report a bug, use **Settings → Advanced → Export logs…** and attach the text file to the issue. Logs can contain download addresses, so look through the file before you share it.
 
 ## Build from source
@@ -100,11 +99,12 @@ The first time you download a video, the app fetches **yt-dlp** and checks its S
 - **Rust**, stable, via [rustup](https://rustup.rs). `rust-toolchain.toml` selects the right channel.
 - **Node.js 22 LTS** with npm.
 - **Windows:** Visual Studio Build Tools with the "Desktop development with C++" workload. WebView2 is already on Windows 11 and up-to-date Windows 10.
-- **macOS:** Xcode command-line tools (`xcode-select --install`).
+- **macOS:** Xcode command-line tools (`xcode-select --install`). The first build compiles the LGPL ffmpeg from source (about 5 minutes per CPU type, then cached).
 - **Linux (Debian/Ubuntu):**
   ```bash
-  sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev
+  sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev unzip xz-utils
   ```
+- Building also downloads the pinned yt-dlp, ffmpeg and Deno (`scripts/fetch-tools.mjs`, about 150 MB, checked by SHA-256 and cached in `target/tools-cache/`).
 
 ### Commands
 
@@ -130,6 +130,7 @@ npm test                                   # UI and extension unit tests (vitest
 npm run e2e -w app                         # end-to-end UI tests in Chrome (Playwright, mock backend)
 
 node scripts/build-sidecar.mjs --debug     # once, before the first cargo command (the app crate needs the helper file)
+node scripts/fetch-tools.mjs --placeholder # same for the bundled tools (empty files are enough for cargo)
 cargo test --workspace                     # Rust: engine, core, media, browser helper, app
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
@@ -178,4 +179,4 @@ app (Tauri 2 shell + React UI) ◀── events ── core (SQLite, queues, sch
 
 ## Licence
 
-MIT. Ideas were studied from other open-source download managers. Code was adapted only from MIT and Apache-2.0 projects, keeping their notices. The fonts are Geist and Geist Mono (SIL Open Font License). yt-dlp and ffmpeg are separate programs fetched at run time and keep their own licences.
+MIT. Ideas were studied from other open-source download managers. Code was adapted only from MIT and Apache-2.0 projects, keeping their notices. The fonts are Geist and Geist Mono (SIL Open Font License). yt-dlp, ffmpeg and Deno ship as separate programs inside the app and keep their own licences (see [THIRD_PARTY.md](THIRD_PARTY.md)).

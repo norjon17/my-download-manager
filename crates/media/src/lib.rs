@@ -6,6 +6,8 @@
 mod parse;
 mod tools;
 
+pub use tools::{TOOL_NAMES, ToolSource, ToolStatus, ToolUpdate, UpdateReport};
+
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -124,6 +126,8 @@ pub enum MediaError {
     Drm,
     #[error("cancelled")]
     Cancelled,
+    #[error("a video job is running; try again when it finishes")]
+    Busy,
     #[error("{0}")]
     Failed(String),
 }
@@ -142,20 +146,42 @@ pub async fn inspect(
     cookies: Option<&str>,
 ) -> Result<MediaInfo, MediaError> {
     check_url(url)?;
-    let mut cmd = command(&tools.yt_dlp().await?);
-    cmd.args([
-        "--ignore-config",
-        "-J",
-        "--no-warnings",
-        "--flat-playlist",
-        "--no-playlist",
-    ]);
-    let _jar = CookieFile::add_to(&mut cmd, &std::env::temp_dir(), url, cookies)?; // deleted on drop
-    let out = cmd.arg("--").arg(url).output().await.map_err(spawn_err)?;
+    let _busy = tools::in_use().await;
+    let (yt, deno) = (tools.yt_dlp().await?, tools.deno());
+    let (yt, deno) = (&yt, deno.as_deref());
+    let once = |cookies| async move {
+        let mut cmd = command(yt);
+        cmd.args([
+            "--ignore-config",
+            "-J",
+            "--no-warnings",
+            "--flat-playlist",
+            "--no-playlist",
+        ]);
+        js_runtime(&mut cmd, deno);
+        let _jar = CookieFile::add_to(&mut cmd, &std::env::temp_dir(), url, cookies)?; // deleted on drop
+        cmd.arg("--").arg(url).output().await.map_err(spawn_err)
+    };
+    let mut out = once(cookies).await?;
+    if !out.status.success()
+        && cookies.is_some()
+        && parse::no_formats(&String::from_utf8_lossy(&out.stderr))
+    {
+        tracing::warn!("yt-dlp found no formats with the browser's cookies; retrying without them");
+        out = once(None).await?;
+    }
     if !out.status.success() {
         return Err(parse::friendly_error(&String::from_utf8_lossy(&out.stderr)));
     }
     parse::parse_info(&String::from_utf8_lossy(&out.stdout), url)
+}
+
+/// yt-dlp needs a JS runtime for YouTube's challenges: only ever our deno, by absolute path.
+fn js_runtime(cmd: &mut Command, deno: Option<&Path>) {
+    cmd.arg("--no-js-runtimes"); // never a deno (or node) found on PATH
+    if let Some(d) = deno {
+        cmd.arg("--js-runtimes").arg(prefixed("deno:", d));
+    }
 }
 
 /// Download one media item into `out_dir`. Returns the produced file.
@@ -175,42 +201,61 @@ pub async fn download(
     cancel: CancellationToken,
 ) -> Result<PathBuf, MediaError> {
     check_url(url)?;
-    let (yt, ffmpeg) = (tools.yt_dlp().await?, tools.ffmpeg().await?);
-    let mut cmd = command(&yt);
-    cmd.args([
-        "--ignore-config",
-        "--no-playlist",
-        "--newline",
-        "--progress",
-        "--no-overwrites",
-        "-N",
-        "8",
-    ])
-    .args([
-        "--progress-template",
-        parse::DL_TEMPLATE,
-        "--progress-template",
-        parse::PP_TEMPLATE,
-        "--print",
-        parse::FILE_PRINT,
-    ])
-    .args(["-o", "%(title).180B [%(id).20B].%(ext)s"]) // bytes, not chars: names are capped at 255 bytes
-    .arg("-P")
-    .arg(prefixed("temp:", temp_dir))
-    .arg("-P")
-    .arg(prefixed("home:", out_dir))
-    .arg("--ffmpeg-location")
-    .arg(&ffmpeg)
-    .args(parse::choice_args(choice));
-    let _jar = CookieFile::add_to(&mut cmd, temp_dir, url, cookies)?; // deleted on drop
-    cmd.arg("--").arg(url);
-    let (mut progress, mut file, mut log) = (parse::DlProgress::default(), None, VecDeque::new());
-    let status = run(cmd, &cancel, |line| match progress.feed(line) {
-        Some(parse::DlLine::Event(e)) => drop(events.send(e)),
-        Some(parse::DlLine::File(f)) => file = Some(f),
-        None => remember(&mut log, line),
-    })
-    .await?;
+    let _busy = tools::in_use().await;
+    let (yt, ffmpeg, deno) = (tools.yt_dlp().await?, tools.ffmpeg().await?, tools.deno());
+    let once = |cookies| {
+        let mut cmd = command(&yt);
+        cmd.args([
+            "--ignore-config",
+            "--no-playlist",
+            "--newline",
+            "--progress",
+            "--no-overwrites",
+            "-N",
+            "8",
+        ])
+        .args([
+            "--progress-template",
+            parse::DL_TEMPLATE,
+            "--progress-template",
+            parse::PP_TEMPLATE,
+            "--print",
+            parse::FILE_PRINT,
+        ])
+        .args(["-o", "%(title).180B [%(id).20B].%(ext)s"]) // bytes, not chars: names are capped at 255 bytes
+        .arg("-P")
+        .arg(prefixed("temp:", temp_dir))
+        .arg("-P")
+        .arg(prefixed("home:", out_dir))
+        .arg("--ffmpeg-location")
+        .arg(&ffmpeg)
+        .args(parse::choice_args(choice));
+        js_runtime(&mut cmd, deno.as_deref());
+        let jar = CookieFile::add_to(&mut cmd, temp_dir, url, cookies);
+        cmd.arg("--").arg(url);
+        let events = &events;
+        let cancel = &cancel;
+        async move {
+            let _jar = jar?; // deleted on drop
+            let (mut progress, mut file, mut log) =
+                (parse::DlProgress::default(), None, VecDeque::new());
+            let status = run(cmd, cancel, |line| match progress.feed(line) {
+                Some(parse::DlLine::Event(e)) => drop(events.send(e)),
+                Some(parse::DlLine::File(f)) => file = Some(f),
+                None => remember(&mut log, line),
+            })
+            .await?;
+            Ok::<_, MediaError>((status, file, log))
+        }
+    };
+    let (mut status, mut file, mut log) = once(cookies).await?;
+    if !status.success()
+        && cookies.is_some()
+        && parse::no_formats(&Vec::from(log.clone()).join("\n"))
+    {
+        tracing::warn!("yt-dlp found no formats with the browser's cookies; retrying without them");
+        (status, file, log) = once(None).await?;
+    }
     match file {
         // The path comes from yt-dlp's merged output; never hand back (and later delete) a
         // file outside the folder we asked for.
@@ -249,6 +294,7 @@ pub async fn convert(
             input.display()
         )));
     }
+    let _busy = tools::in_use().await;
     let ffmpeg = tools.ffmpeg().await?;
     // `ffmpeg -i` alone prints duration and streams to stderr (then exits non-zero: no output given)
     let info = command(&ffmpeg)

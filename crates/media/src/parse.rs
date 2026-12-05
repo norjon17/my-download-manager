@@ -255,6 +255,17 @@ pub fn friendly_error(stderr: &str) -> MediaError {
     })
 }
 
+/// yt-dlp saw the page but no downloadable format: with logged-in YouTube cookies this happens
+/// when the JS challenge can't be solved, and the same page works without the cookies.
+pub fn no_formats(stderr: &str) -> bool {
+    stderr.lines().any(|l| {
+        let l = l.to_lowercase();
+        l.starts_with("error:")
+            && (l.contains("requested format is not available")
+                || l.contains("only images are available"))
+    })
+}
+
 // ---------- yt-dlp download progress ----------
 
 pub enum DlLine {
@@ -861,5 +872,17 @@ Stream #0:0[0x1](und): Video: h264 (High), yuv420p\n  Stream #0:1[0x2](und): Aud
             p.feed("progress=end", None),
             Some(MediaEvent::Progress { eta_secs: None, .. })
         ));
+    }
+
+    #[test]
+    fn no_formats_detection() {
+        assert!(no_formats(
+            "WARNING: [youtube] n challenge solving failed\nERROR: [youtube] CwUDRbA2_Dg: Requested format is not available. Use --list-formats for a list of available formats"
+        ));
+        assert!(no_formats(
+            "ERROR: [youtube] abc: Only images are available for download. use --list-formats to see them"
+        ));
+        assert!(!no_formats("WARNING: Requested format is not available")); // warnings don't count
+        assert!(!no_formats("ERROR: [youtube] abc: Video unavailable"));
     }
 }

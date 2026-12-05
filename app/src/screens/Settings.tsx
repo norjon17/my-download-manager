@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, autostart, inTauri, windowAction } from '../api';
-import { DEFAULT_UI, type Queue, type Settings, type UiPrefs } from '../api/types';
+import { DEFAULT_UI, type Queue, type Settings, type ToolStatus, type UiPrefs } from '../api/types';
 import { Chips, Segmented, Switch, TrafficLights, WinControls } from '../components/ui';
 import { Icon, P } from '../lib/icons';
 import { forcedSolid } from '../lib/theme';
@@ -15,7 +15,7 @@ const NAV: [string, string, string][] = [
   ['Speed & limits', P.speed, 'speed limit bandwidth'],
   ['Scheduler', P.calendar, 'queue schedule tonight shutdown sleep'],
   ['Browser integration', P.globe, 'chrome firefox extension'],
-  ['Video', P.video, 'mp3 audio container bitrate'],
+  ['Video', P.video, 'mp3 audio container bitrate yt-dlp ffmpeg deno components update'],
   ['Notifications', P.bell, 'toast finished'],
   ['Privacy & security', P.shield, 'token cookies'],
   ['Advanced', P.code, 'data portable logs export bug report'],
@@ -163,12 +163,13 @@ function Section({ name, settings: s }: { name: string; settings: Settings }) {
     case 'Video':
       return (
         <>
-          <Head title="Video" sub="Defaults for the Download video window. yt-dlp and ffmpeg are verified before first use. DRM-protected media is not supported." />
+          <Head title="Video" sub="Defaults for the Download video window. yt-dlp, ffmpeg and Deno are built in. DRM-protected media is not supported." />
           <section className="set-card">
             <Row label="Video container"><Chips label="Video container" value={ui.video?.container ?? 'mp4'} options={[['mp4', 'MP4'], ['mkv', 'MKV'], ['webm', 'WebM']]} onChange={(container) => saveUi({ video: { container, audioFormat: ui.video?.audioFormat ?? 'mp3', kbps: ui.video?.kbps ?? 192 } })} /></Row>
             <Row label="Audio format"><Chips label="Audio format" value={ui.video?.audioFormat ?? 'mp3'} options={[['mp3', 'MP3'], ['m4a', 'M4A'], ['opus', 'OPUS'], ['wav', 'WAV']]} onChange={(audioFormat) => saveUi({ video: { container: ui.video?.container ?? 'mp4', audioFormat, kbps: ui.video?.kbps ?? 192 } })} /></Row>
             <Row label="Audio bitrate" hint="kbps"><Segmented label="Audio bitrate" className="mono" value={ui.video?.kbps ?? 192} options={[128, 192, 256, 320].map((b) => [b, String(b)] as [number, string])} onChange={(kbps) => saveUi({ video: { container: ui.video?.container ?? 'mp4', audioFormat: ui.video?.audioFormat ?? 'mp3', kbps } })} /></Row>
           </section>
+          <Components s={s} />
         </>
       );
     case 'Notifications':
@@ -186,7 +187,8 @@ function Section({ name, settings: s }: { name: string; settings: Settings }) {
           <Head title="Privacy & security" sub="What stays on this computer." />
           <section className="set-card prose">
             <p>The browser extension talks to the app only through a local connection protected by a random token. Web pages cannot drive the app.</p>
-            <p>Cookies and headers the browser hands over are used for that one download and never stored. Nothing is sent anywhere else: no accounts, no telemetry.</p>
+            <p>Cookies and headers the browser hands over are used for that one download and never stored. No accounts, no telemetry.</p>
+            <p>With <b>Update automatically</b> on (Settings → Video), the app asks GitHub once a week for newer yt-dlp, ffmpeg and Deno releases and downloads them. Nothing about you or your downloads is sent.</p>
           </section>
         </>
       );
@@ -199,7 +201,7 @@ function Section({ name, settings: s }: { name: string; settings: Settings }) {
           </section>
           <section className="set-card prose">
             <p>All data lives in one SQLite database in the app data folder. Put an empty file named <code>portable</code> next to the program to keep data in <code>./data</code> beside it instead.</p>
-            <p>yt-dlp and ffmpeg are downloaded into the data folder's <code>tools/</code> and checked by SHA-256 before first use.</p>
+            <p>yt-dlp, ffmpeg and Deno ship with the app. Updates from <b>Settings → Video → Components</b> go into the data folder's <code>tools/updates/</code>, each checked by SHA-256 before first use.</p>
           </section>
         </>
       );
@@ -223,6 +225,60 @@ function Autostart() {
     <Row label="Start with the system" hint={inTauri ? 'Runs in the tray, ready for the browser' : 'Available in the desktop app'}>
       <Switch label="Start with the system" on={!!on} onChange={(v) => inTauri && autostart(v).then(setOn)} />
     </Row>
+  );
+}
+
+const TOOL_LABEL: Record<ToolStatus['name'], string> = { 'yt-dlp': 'yt-dlp', ffmpeg: 'ffmpeg + ffprobe', deno: 'Deno' };
+const TOOL_SOURCE: Record<ToolStatus['source'], string> = { updated: 'Updated copy', builtin: 'Built in', other: 'Found on this computer', missing: 'Not installed' };
+
+function Components({ s }: { s: Settings }) {
+  const save = useApp((x) => x.saveSettings);
+  const notice = useApp((x) => x.notice); // an automatic update just landed
+  const [tools, setTools] = useState<ToolStatus[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => void api.toolsStatus().then(setTools, () => setTools([])), [notice]);
+  const act = async (what: string, f: () => Promise<string>) => {
+    setBusy(true);
+    try {
+      setMsg(await f());
+    } catch (e) {
+      setMsg(`Could not ${what}: ${e}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const check = () => act('check', async () => {
+    const r = await api.updateTools();
+    setTools(await api.toolsStatus());
+    const done = r.updated.length ? r.updated.map((u) => `${u.name} updated to ${u.version}`).join(', ') : 'Everything is up to date';
+    return [done, ...r.errors].join('. ');
+  });
+  const reset = () => act('reset', async () => {
+    setTools(await api.resetTools());
+    return 'Using the built-in copies';
+  });
+  const last = s.toolsCheckedAt ? `Last checked ${new Date(s.toolsCheckedAt).toLocaleString()}` : 'Not checked yet';
+  return (
+    <>
+      <h2 className="label pad-x mt16 mb8">COMPONENTS</h2>
+      <section className="set-card" aria-label="Components">
+        {tools.map((t) => (
+          <Row key={t.name} label={TOOL_LABEL[t.name]} hint={TOOL_SOURCE[t.source] + (t.updatable ? '' : ' · updates come with the app')}>
+            <span className="mono">{t.version ?? '–'}</span>
+          </Row>
+        ))}
+        <Row label="Update automatically" hint="Once a week, never while a video is downloading. Contacts GitHub only to check versions and download the components.">
+          <Switch label="Update automatically" on={s.autoUpdateTools} onChange={(v) => save({ autoUpdateTools: v })} />
+        </Row>
+        <Row label="Updates" hint={<span role="status">{busy ? 'Checking…' : msg || `${last}. Each download is checked by SHA-256 and test-run before use; the built-in copy stays as the fallback.`}</span>}>
+          <span className="row gap8">
+            {tools.some((t) => t.source === 'updated') && <button className="btn sm" disabled={busy} onClick={reset}>Reset to built-in</button>}
+            <button className="btn sm" disabled={busy} onClick={check}>Check for updates</button>
+          </span>
+        </Row>
+      </section>
+    </>
   );
 }
 

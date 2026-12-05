@@ -19,7 +19,8 @@ Updates: there is no auto-updater (decision 2026-12-05, free software, no signin
 
 How the packages get made:
 - **Tauri 2's bundler** makes the NSIS, MSI, DMG, deb, rpm and AppImage packages.
-- **`scripts/portable.mjs`** makes the portable zip and the `.app.zip` after `tauri build`.
+- **`scripts/fetch-tools.mjs`** (in `beforeDevCommand` / `beforeBuildCommand`, after `build-sidecar.mjs`) puts the pinned, SHA-256-checked yt-dlp, ffmpeg, ffprobe and deno for the target in `app/src-tauri/binaries/` for Tauri's `externalBin`, cached in `target/tools-cache/`. On macOS it compiles the LGPL ffmpeg from pinned sources (Xcode command-line tools; about 5 minutes per arch the first time). `--placeholder` writes empty files instead (CI lint jobs). See [VIDEO.md](VIDEO.md#helper-programs-yt-dlp-ffmpeg-deno).
+- **`scripts/portable.mjs`** makes the portable zip (with the tools and `licenses/`) and the `.app.zip` after `tauri build`.
 - **Each OS builds on its own machine.** Installers don't cross-compile reliably, so this PC builds the Windows packages and CI builds macOS and Linux.
 
 **Builds are unsigned (decision 2026-12-05: free software, no paid certificates).** Users will see a warning on first launch; the release notes should say how to get past it:
@@ -80,7 +81,7 @@ Plain npm + cargo (no `just`, no xtask), run from the repo root (one npm workspa
 | Command | Does |
 |---|---|
 | `npm run dev` | Runs the app with hot reload (builds the browser-host sidecar, starts Vite on :1420, then `tauri dev`) |
-| `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` | Rust checks (run `node scripts/build-sidecar.mjs --debug` once first: tauri-build needs the sidecar file) |
+| `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` | Rust checks (run `node scripts/build-sidecar.mjs --debug` and `node scripts/fetch-tools.mjs` (or `--placeholder`) once first: tauri-build needs every externalBin file) |
 | `npm run typecheck -w app && npm test` | UI checks |
 | `npm run build` | Release-profile installers for this OS into `target/release/bundle/` |
 | `npm run portable` | After a build: copies the installers to `dist/` and makes the portable zip / `.app.zip` |
@@ -97,7 +98,7 @@ Tools: Rust (stable, via rustup), Node 22 LTS + npm. Windows: Visual Studio Buil
 Done (platform-dev):
 - `app/src-tauri`: Tauri 2 shell (`dm-app`, binary `download-manager`), every CONTRACTS.md command, `dm://event` forwarding, tray/menu bar, windows, notifications, single instance, autostart, `--background`, portable data folder, native host as a sidecar registered on start.
 - `.github/workflows/ci.yml` (fmt, clippy, test, frontend on Windows/macOS/Linux) and `release.yml` (tags `v*` → draft release, unsigned).
-- `scripts/build-sidecar.mjs`, `scripts/portable.mjs`, `scripts/make-icon.mjs`.
+- `scripts/build-sidecar.mjs`, `scripts/fetch-tools.mjs`, `scripts/portable.mjs`, `scripts/make-icon.mjs`.
 
 Left to do:
 - By decision, no code signing and no auto-updater. If that changes: signing hooks are commented in `release.yml`; `tauri-plugin-updater` needs a free keypair (`npx tauri signer generate`), never an unsigned manifest.

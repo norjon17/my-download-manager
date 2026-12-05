@@ -3,6 +3,7 @@
 // the same CoreEvents as the Rust core at 4 Hz.
 import type {
   AddRequest, AudioFormat, CaptureRequest, Category, CoreEvent, Download, Id, MediaInfo, ProbeInfo, Queue, Segment, Settings,
+  ToolStatus,
 } from './types';
 import { DEFAULT_UI } from './types';
 
@@ -25,6 +26,7 @@ function loadSettings(): Settings {
   const base: Settings = {
     downloadDir: '~/Downloads', categories: DEFAULT_CATEGORIES, connections: 8, speedLimit: null, maxRetries: 5,
     clipboardWatch: true, notifyOnComplete: true, browserIntegration: true, ui: { ...DEFAULT_UI },
+    autoUpdateTools: true, toolsCheckedAt: null,
   };
   try {
     const saved = localStorage.getItem('dm.mock.settings');
@@ -329,7 +331,26 @@ const handlers: Record<string, (a: Args) => unknown> = {
   browser_status: () => ({ registered: settings.browserIntegration, browsers: settings.browserIntegration ? ['Chrome', 'Firefox'] : [] }),
   repair_browser: () => { saveSettings({ ...settings, browserIntegration: true }); return handlers.browser_status({}); },
   export_logs: () => '~/Downloads/download-manager-logs.txt',
+  tools_status: () => tools,
+  update_tools: async () => {
+    await new Promise((r) => setTimeout(r, 400));
+    const t = tools.find((x) => x.name === 'yt-dlp')!;
+    const updated = t.source === 'updated' ? [] : [{ name: 'yt-dlp', version: '2026.12.01' }];
+    if (updated.length) { Object.assign(t, { source: 'updated', version: '2026.12.01' }); emit({ type: 'toolUpdated', ...updated[0] }); }
+    saveSettings({ ...settings, toolsCheckedAt: Date.now() });
+    return { updated, errors: [] };
+  },
+  reset_tools: () => { tools = mockTools(); return tools; },
 };
+
+function mockTools(): ToolStatus[] {
+  return [
+    { name: 'yt-dlp', version: '2026.11.23', source: 'builtin', updatable: true },
+    { name: 'ffmpeg', version: '9.1', source: 'builtin', updatable: false },
+    { name: 'deno', version: '2.9.8', source: 'builtin', updatable: true },
+  ];
+}
+let tools = mockTools();
 
 export async function mockInvoke(cmd: string, args: Args = {}): Promise<unknown> {
   ensureRunning();

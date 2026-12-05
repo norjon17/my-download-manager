@@ -6,7 +6,7 @@ side that uses it.
 | Seam | Source of truth |
 |---|---|
 | Engine API | `crates/engine/src/lib.rs` |
-| Media API | `crates/media/src/lib.rs`: `inspect(tools, url, cookies)`, `download(tools, url, cookies, choice, out_dir, temp_dir, events, cancel)`. `cookies: Option<&str>` is the browser's `Cookie` header value for `url`; yt-dlp gets it as a 0600 Netscape file scoped to `url`'s host (never argv), deleted when the call returns |
+| Media API | `crates/media/src/lib.rs`: `inspect(tools, url, cookies)`, `download(tools, url, cookies, choice, out_dir, temp_dir, events, cancel)`. `cookies: Option<&str>` is the browser's `Cookie` header value for `url`; yt-dlp gets it as a 0600 Netscape file scoped to `url`'s host (never argv), deleted when the call returns. When yt-dlp finds no formats with cookies ("Requested format is not available" / "Only images are available"), both retry once without them. `Tools::{status, update, reset}` in `crates/media/src/tools.rs` |
 | Core API and data model | `crates/core/src/lib.rs`, `crates/core/src/model.rs` |
 | UI data types | `app/src/api/types.ts` (mirror of `model.rs`, camelCase JSON) |
 | Tauri commands and events | below |
@@ -20,7 +20,7 @@ file named `portable` sits beside it.
 
 - `dm.sqlite`: the database (single source of truth)
 - `ipc.json`: `{"port": 49xxx, "token": "<64 hex chars>", "pid": 1234}`; rewritten on every start
-- `tools/`: downloaded yt-dlp / ffmpeg
+- `tools/`: a pinned yt-dlp (and ffmpeg on Windows) downloaded only when the app runs without its bundled copies (dev); `tools/updates/`: newer verified yt-dlp / ffmpeg+ffprobe / deno from **Check for updates**, with `versions.json` (written last). The built-in copies sit next to the executable (Tauri `externalBin`) and are never overwritten.
 - `partial/`: media temp folders (a job's cookies file lives here only while yt-dlp runs)
 
 ## Tauri commands (app/src-tauri, called from app/src/api)
@@ -33,11 +33,15 @@ Each one maps 1:1 to a `Core` method; arguments and results are camelCase JSON, 
 `get_settings`, `set_settings {settings}`, `list_queues`, `save_queue {queue}`,
 `start_queue {id}`, `stop_queue {id}`, `cancel_after_done`,
 `media_inspect {url, cookie?}`, `convert_file {path, format, kbps}`, `answer_capture {requestId, accepted}`,
+`tools_status` → `ToolStatus[]` (`{name: "yt-dlp"|"ffmpeg"|"deno", version: string|null, source: "updated"|"builtin"|"other"|"missing", updatable: bool}`),
+`update_tools` → `{updated: [{name, version}], errors: string[]}` (fails with "a video job is running…" while one runs), `reset_tools` → `ToolStatus[]`,
 plus shell-only: `open_file {id}`, `show_in_folder {id}`, `open_window {label}` (`progress-<id>`,
 `mini`, `dropzone`, `settings`), `pick_folder`, `pick_files`, `read_clipboard`,
 `browser_status` → `{registered: bool, browsers: string[]}`, `repair_browser`.
 
-Event: `dm://event`, payload = `CoreEvent` (tagged by `type`).
+Event: `dm://event`, payload = `CoreEvent` (tagged by `type`). `toolUpdated {name, version}` is sent for every helper program a check installed.
+
+Settings fields for the helpers: `autoUpdateTools` (default true: weekly check, also at start when a week has passed, installs newer verified versions; deferred while a video job runs) and `toolsCheckedAt` (ms, written by core only).
 
 ## Loopback IPC (crates/core `ipc` module)
 

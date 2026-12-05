@@ -34,6 +34,10 @@ url = "2"
 percent-encoding = "2"
 proptest = "1"
 tempfile = "3"
+# Unpacking tool updates (dm-media): pure Rust, no liblzma / zlib C code.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+tar = { version = "0.4", default-features = false }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz"] }
 
 [profile.dev]
 debug = "line-tables-only"

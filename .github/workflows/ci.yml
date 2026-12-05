@@ -54,8 +54,11 @@ jobs:
           npm run build -w app
           npm run build -w extension
 
-      # tauri-build fails if the externalBin sidecar file is missing.
+      # tauri-build fails if an externalBin file is missing. The bundled tools (yt-dlp, ffmpeg,
+      # ffprobe, deno: ~400 MB, and a source build of ffmpeg on macOS) are only needed to package,
+      # so lint/test get empty placeholders.
       - run: node scripts/build-sidecar.mjs --debug
+      - run: node scripts/fetch-tools.mjs --placeholder
 
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

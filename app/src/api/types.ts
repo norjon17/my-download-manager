@@ -135,6 +135,25 @@ export interface Settings {
   browserIntegration: boolean;
   /** Opaque UI preferences, see UiPrefs. */
   ui: unknown;
+  /** Weekly check that installs newer verified yt-dlp / ffmpeg / deno. */
+  autoUpdateTools: boolean;
+  /** Last check, ms since epoch; written by core only. */
+  toolsCheckedAt: number | null;
+}
+
+/** A helper program (Settings → Video → Components). ffprobe always goes with ffmpeg. */
+export interface ToolStatus {
+  name: 'yt-dlp' | 'ffmpeg' | 'deno';
+  version: string | null;
+  /** updated = newer verified copy in the data folder; builtin = shipped with the app; other = found elsewhere (dev). */
+  source: 'updated' | 'builtin' | 'other' | 'missing';
+  /** false when there is no update channel (ffmpeg on macOS comes with app updates). */
+  updatable: boolean;
+}
+
+export interface UpdateReport {
+  updated: { name: string; version: string }[];
+  errors: string[];
 }
 
 export interface ProgressTick {
@@ -163,7 +182,8 @@ export type CoreEvent =
   | { type: 'queuesChanged'; queues: Queue[] }
   | { type: 'settingsChanged'; settings: Settings }
   | { type: 'capture'; request: CaptureRequest }
-  | { type: 'afterDonePending'; action: AfterDone; seconds: number };
+  | { type: 'afterDonePending'; action: AfterDone; seconds: number }
+  | { type: 'toolUpdated'; name: string; version: string };
 
 export interface BrowserStatus {
   registered: boolean;

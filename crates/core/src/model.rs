@@ -152,6 +152,16 @@ pub struct Settings {
     pub browser_integration: bool,
     /// Opaque UI preferences (theme, glass, accent, density, motion, text size).
     pub ui: serde_json::Value,
+    /// Weekly: install newer verified yt-dlp / ffmpeg / deno (Settings → Video → Components).
+    #[serde(default = "yes")]
+    pub auto_update_tools: bool,
+    /// Last update check, ms since epoch. Written by core only.
+    #[serde(default)]
+    pub tools_checked_at: Option<i64>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -213,6 +223,11 @@ pub enum CoreEvent {
     AfterDonePending {
         action: AfterDone,
         seconds: u32,
+    },
+    /// A helper program was updated (UI shows "yt-dlp updated to 2026.12.01").
+    ToolUpdated {
+        name: String,
+        version: String,
     },
 }
 

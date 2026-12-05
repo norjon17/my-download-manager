@@ -61,6 +61,7 @@ fn main() {
                 data_dir,
                 download_dir,
                 ipc: true,
+                tool_updates: true,
             }))?;
             app.manage(core.clone());
             tray::create(&handle)?;
@@ -119,6 +120,9 @@ fn main() {
             commands::cancel_after_done,
             commands::media_inspect,
             commands::convert_file,
+            commands::tools_status,
+            commands::update_tools,
+            commands::reset_tools,
             commands::answer_capture,
             commands::get_capture,
             commands::open_file,

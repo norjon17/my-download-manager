@@ -64,7 +64,14 @@ jobs:
         with:
           key: ${{ matrix.target }}
 
-      - name: Build installers (beforeBuildCommand builds the sidecar + frontend)
+      # Pinned, SHA-256-checked yt-dlp / ffmpeg / ffprobe / deno, and the macOS ffmpeg source
+      # build (~5 min per arch): reused until scripts/fetch-tools.mjs changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/tools-cache
+          key: tools-${{ matrix.target }}-${{ hashFiles('scripts/fetch-tools.mjs') }}
+
+      - name: Build installers (beforeBuildCommand builds the sidecar, fetches the tools, builds the frontend)
         run: |
           npm ci
           npm run tauri -w app -- build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}

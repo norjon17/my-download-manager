@@ -2,6 +2,7 @@
 // docs/plan/CONTRACTS.md; in a plain browser it talks to the in-memory mock.
 import type {
   AddRequest, AudioFormat, BrowserStatus, CaptureRequest, CoreEvent, Download, Id, MediaInfo, ProbeInfo, Queue, Settings,
+  ToolStatus, UpdateReport,
 } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -37,6 +38,10 @@ export const api = {
   cancelAfterDone: () => call<void>('cancel_after_done'),
   mediaInspect: (url: string, cookie?: string) => call<MediaInfo>('media_inspect', { url, cookie: cookie ?? null }),
   convertFile: (path: string, format: AudioFormat, kbps: number) => call<Download>('convert_file', { path, format, kbps }),
+  toolsStatus: () => call<ToolStatus[]>('tools_status'),
+  /** Check GitHub and install newer verified helpers; rejects while a video job runs. */
+  updateTools: () => call<UpdateReport>('update_tools'),
+  resetTools: () => call<ToolStatus[]>('reset_tools'),
   answerCapture: (requestId: string, accepted: boolean) => call<void>('answer_capture', { requestId, accepted }),
   /** The pending capture a capture-<id> / video window was opened for (null once answered). */
   getCapture: (requestId: string) => call<CaptureRequest | null>('get_capture', { requestId }),

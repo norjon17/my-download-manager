@@ -31,6 +31,8 @@ pub(crate) fn default_settings(download_dir: &Path) -> Settings {
         notify_on_complete: true,
         browser_integration: true,
         ui: serde_json::json!({}),
+        auto_update_tools: true,
+        tools_checked_at: None,
     }
 }
 

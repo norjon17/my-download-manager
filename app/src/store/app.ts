@@ -31,6 +31,8 @@ interface AppState {
   commandOpen: boolean;
   captures: CaptureRequest[];
   afterDone: { action: AfterDone; until: number } | null;
+  /** One-line toast, e.g. "yt-dlp updated to 2026.12.01". */
+  notice: string | null;
   set(p: Partial<AppState>): void;
   saveSettings(patch: Partial<Settings>): Promise<void>;
   saveUi(patch: Partial<UiPrefs>): Promise<void>;
@@ -52,6 +54,7 @@ export const useApp = create<AppState>((set, get) => ({
   commandOpen: false,
   captures: [],
   afterDone: null,
+  notice: null,
   set: (p) => set(p),
   saveSettings: async (patch) => {
     const cur = get().settings;

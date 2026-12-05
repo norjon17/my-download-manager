@@ -316,10 +316,25 @@ function Toasts() {
       later(d.id);
     }
   }, [finished, dismiss]);
-  if (!notifyOn) return null;
+  const notice = useApp((s) => s.notice);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => useApp.setState({ notice: null }), 8000);
+    return () => clearTimeout(t);
+  }, [notice]);
+  if (!notifyOn && !notice) return null;
   return (
     <div className="toasts" aria-live="polite">
-      {finished.map((d) => (
+      {notice && (
+        <section className="toast glass-strong" aria-label="Update">
+          <div className="grow min0">
+            <div className="toast-ok"><Icon d={P.tick} size={12} sw={2.6} />Video components</div>
+            <div className="toast-name ellipsis">{notice}</div>
+          </div>
+          <button className="icon-btn xs" aria-label="Dismiss" onClick={() => useApp.setState({ notice: null })}><Icon d={P.close} size={11} sw={2} /></button>
+        </section>
+      )}
+      {notifyOn && finished.map((d) => (
         <section key={d.id} className="toast glass-strong" aria-label="Download finished"
           onMouseEnter={() => hold.current.add(d.id)} onMouseLeave={() => hold.current.delete(d.id)}
           onFocus={() => hold.current.add(d.id)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && hold.current.delete(d.id)}>
