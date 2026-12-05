@@ -128,10 +128,11 @@ pub struct Tools {
 }
 
 /// `yt-dlp -J` the page. Only call on a user action (it carries cookies).
+/// `cookies`: the browser's `Cookie` header value for `url`; it never appears in argv.
 pub async fn inspect(
     tools: &Tools,
     url: &str,
-    cookies_header: Option<&str>,
+    cookies: Option<&str>,
 ) -> Result<MediaInfo, MediaError> {
     check_url(url)?;
     let mut cmd = command(&tools.yt_dlp().await?);
@@ -142,13 +143,7 @@ pub async fn inspect(
         "--flat-playlist",
         "--no-playlist",
     ]);
-    if let Some(c) = cookies_header {
-        if c.contains(['\r', '\n']) {
-            return Err(MediaError::Failed("invalid cookie header".into())); // would smuggle extra headers
-        }
-        // shortcut: the cookie shows in the process list to other local users; use a --cookies temp file if that matters
-        cmd.arg("--add-header").arg(format!("Cookie:{c}"));
-    }
+    let _jar = CookieFile::add_to(&mut cmd, &std::env::temp_dir(), url, cookies)?; // deleted on drop
     let out = cmd.arg("--").arg(url).output().await.map_err(spawn_err)?;
     if !out.status.success() {
         return Err(parse::friendly_error(&String::from_utf8_lossy(&out.stderr)));
@@ -159,9 +154,13 @@ pub async fn inspect(
 /// Download one media item into `out_dir`. Returns the produced file.
 /// Partial files stay in `temp_dir` on cancel/failure, so calling again with the same `temp_dir` resumes.
 /// Progress: bytes; video and audio streams are summed, so `total` grows when the audio stream starts.
+/// `cookies`: the browser's `Cookie` header value for `url`; written to a 0600 file in `temp_dir`
+/// for yt-dlp (never argv) and deleted when this returns, cancelled or not.
+#[allow(clippy::too_many_arguments)] // the contract shape core codes against
 pub async fn download(
     tools: &Tools,
     url: &str,
+    cookies: Option<&str>,
     choice: &MediaChoice,
     out_dir: &Path,
     temp_dir: &Path,
@@ -195,9 +194,9 @@ pub async fn download(
     .arg(prefixed("home:", out_dir))
     .arg("--ffmpeg-location")
     .arg(&ffmpeg)
-    .args(parse::choice_args(choice))
-    .arg("--")
-    .arg(url);
+    .args(parse::choice_args(choice));
+    let _jar = CookieFile::add_to(&mut cmd, temp_dir, url, cookies)?; // deleted on drop
+    cmd.arg("--").arg(url);
     let (mut progress, mut file, mut log) = (parse::DlProgress::default(), None, VecDeque::new());
     let status = run(cmd, &cancel, |line| match progress.feed(line) {
         Some(parse::DlLine::Event(e)) => drop(events.send(e)),
@@ -309,6 +308,86 @@ fn prefixed(prefix: &str, path: &Path) -> OsString {
     let mut s = OsString::from(prefix);
     s.push(path);
     s
+}
+
+/// A Netscape cookies file for yt-dlp's `--cookies`; removed on drop, so also on cancel and error.
+struct CookieFile(PathBuf);
+
+impl CookieFile {
+    /// Adds `--cookies <file>` to `cmd` when `header` holds any usable cookie for `url`.
+    fn add_to(
+        cmd: &mut Command,
+        dir: &Path,
+        url: &str,
+        header: Option<&str>,
+    ) -> Result<Option<Self>, MediaError> {
+        let Some(text) = header.and_then(|h| netscape_cookies(url, h)) else {
+            return Ok(None);
+        };
+        let jar = Self::create(dir, &text)
+            .map_err(|e| MediaError::Failed(format!("can't write the cookies file: {e}")))?;
+        cmd.arg("--cookies").arg(&jar.0);
+        Ok(Some(jar))
+    }
+
+    /// New file only (create_new: never follows a planted symlink), owner-only on unix.
+    fn create(dir: &Path, text: &str) -> std::io::Result<Self> {
+        use std::io::Write;
+        static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        loop {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos() as u64);
+            let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let path = dir.join(format!(
+                "dm-cookies-{}-{:x}.txt",
+                std::process::id(),
+                nanos ^ n
+            ));
+            let mut o = std::fs::OpenOptions::new();
+            o.write(true).create_new(true);
+            #[cfg(unix)]
+            std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+            match o.open(&path) {
+                Ok(mut f) => {
+                    let jar = Self(path); // from here on, drop removes it
+                    f.write_all(text.as_bytes())?;
+                    return Ok(jar);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e),
+            }
+        }
+    }
+}
+
+impl Drop for CookieFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Netscape cookies file text for a `Cookie` header, scoped to `url`'s host only
+/// (no subdomains), secure only for https. None when there is no usable cookie.
+fn netscape_cookies(url: &str, header: &str) -> Option<String> {
+    let u = url::Url::parse(url).ok()?;
+    let host = u.host_str()?;
+    let secure = if u.scheme() == "https" {
+        "TRUE"
+    } else {
+        "FALSE"
+    };
+    let lines: String = header
+        .split(';')
+        .filter_map(|c| c.split_once('='))
+        .map(|(n, v)| (n.trim(), v.trim()))
+        // a tab or line break would forge fields or whole lines; browsers never send them
+        .filter(|(n, v)| {
+            !n.is_empty() && !n.contains(char::is_control) && !v.contains(char::is_control)
+        })
+        .map(|(n, v)| format!("{host}\tFALSE\t/\t{secure}\t0\t{n}\t{v}\n")) // expires 0 = session cookie
+        .collect();
+    (!lines.is_empty()).then(|| format!("# Netscape HTTP Cookie File\n{lines}"))
 }
 
 fn spawn_err(e: std::io::Error) -> MediaError {
@@ -424,6 +503,64 @@ mod tests {
             dir.path().join("song (3).mp3")
         );
         assert_eq!(std::fs::read(&input).unwrap(), b"x");
+    }
+
+    #[test]
+    fn cookie_file_is_scoped_and_cannot_be_injected() {
+        let text = netscape_cookies(
+            "https://www.example.com:8443/watch?v=1",
+            "sid=a=b; bad=x\ty; evil=1\nexample.com\tTRUE\t/\tFALSE\t0\tx\ty; n\rl=z; ; noeq; k = v ",
+        )
+        .unwrap();
+        assert_eq!(
+            text,
+            "# Netscape HTTP Cookie File\n\
+             www.example.com\tFALSE\t/\tTRUE\t0\tsid\ta=b\n\
+             www.example.com\tFALSE\t/\tTRUE\t0\tk\tv\n"
+        );
+        assert!(
+            text.lines()
+                .all(|l| l.starts_with('#') || l.split('\t').count() == 7)
+        );
+        assert!(
+            netscape_cookies("http://h.test/", "a=1")
+                .unwrap()
+                .contains("h.test\tFALSE\t/\tFALSE\t0\ta\t1\n")
+        );
+        assert_eq!(netscape_cookies("https://h.test/", "bad=x\ty; =x"), None);
+        assert_eq!(netscape_cookies("not a url", "a=1"), None);
+    }
+
+    #[test]
+    fn cookie_file_is_private_and_removed_on_drop() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cmd = Command::new("yt-dlp");
+        let jar = CookieFile::add_to(&mut cmd, dir.path(), "https://h.test/", Some("a=1"))
+            .unwrap()
+            .unwrap();
+        let args: Vec<_> = cmd.as_std().get_args().collect();
+        assert_eq!(args, [std::ffi::OsStr::new("--cookies"), jar.0.as_os_str()]);
+        assert!(
+            std::fs::read_to_string(&jar.0)
+                .unwrap()
+                .ends_with("\ta\t1\n")
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&jar.0).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        let second = CookieFile::create(dir.path(), "x").unwrap();
+        assert_ne!(second.0, jar.0);
+        let path = jar.0.clone();
+        drop(jar);
+        assert!(!path.exists());
+        assert!(
+            CookieFile::add_to(&mut cmd, dir.path(), "https://h.test/", None)
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

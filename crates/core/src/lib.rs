@@ -156,10 +156,8 @@ impl Core {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(
-                &config.data_dir,
-                std::fs::Permissions::from_mode(0o700),
-            );
+            let _ =
+                std::fs::set_permissions(&config.data_dir, std::fs::Permissions::from_mode(0o700));
         }
         let path = config.data_dir.join("dm.sqlite");
         let dl = config.download_dir.clone();
@@ -1063,6 +1061,11 @@ impl Core {
     ) -> Outcome {
         let id = d.id;
         let tmp = self.partial_dir(id);
+        let cookie = self.lock().headers.get(&id).and_then(|h| {
+            h.iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case("cookie"))
+                .map(|(_, v)| v.clone())
+        });
         let mut converting = is_convert(d);
         let (tx, mut rx) = mpsc::unbounded_channel();
         let fut = async {
@@ -1081,6 +1084,7 @@ impl Core {
                 dm_media::download(
                     &self.tools,
                     &d.url,
+                    cookie.as_deref(),
                     choice,
                     Path::new(&d.dir),
                     &tmp,

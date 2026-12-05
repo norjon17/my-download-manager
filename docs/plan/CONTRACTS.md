@@ -6,7 +6,7 @@ side that uses it.
 | Seam | Source of truth |
 |---|---|
 | Engine API | `crates/engine/src/lib.rs` |
-| Media API | `crates/media/src/lib.rs` |
+| Media API | `crates/media/src/lib.rs`: `inspect(tools, url, cookies)`, `download(tools, url, cookies, choice, out_dir, temp_dir, events, cancel)`. `cookies: Option<&str>` is the browser's `Cookie` header value for `url`; yt-dlp gets it as a 0600 Netscape file scoped to `url`'s host (never argv), deleted when the call returns |
 | Core API and data model | `crates/core/src/lib.rs`, `crates/core/src/model.rs` |
 | UI data types | `app/src/api/types.ts` (mirror of `model.rs`, camelCase JSON) |
 | Tauri commands and events | below |
@@ -21,7 +21,7 @@ file named `portable` sits beside it.
 - `dm.sqlite`: the database (single source of truth)
 - `ipc.json`: `{"port": 49xxx, "token": "<64 hex chars>", "pid": 1234}`; rewritten on every start
 - `tools/`: downloaded yt-dlp / ffmpeg
-- `partial/`: media temp folders
+- `partial/`: media temp folders (a job's cookies file lives here only while yt-dlp runs)
 
 ## Tauri commands (app/src-tauri, called from app/src/api)
 
