@@ -260,12 +260,17 @@ impl Core {
         if !self.queues().await?.iter().any(|q| q.id == queue_id) {
             return Err(CoreError::Invalid(format!("no queue {queue_id}")));
         }
-        let kind = req.kind.unwrap_or(Kind::File);
+        let mut kind = req.kind.unwrap_or(Kind::File);
         let (mut name, mut size, mut resumable) = (
-            req.file_name.map(|n| dm_engine::sanitize_file_name(&n)),
+            req.file_name
+                .filter(|n| !n.trim().is_empty())
+                .map(|n| dm_engine::sanitize_file_name(&n)),
             None,
             None,
         );
+        if let Kind::Media { name: stem, .. } = &mut kind {
+            *stem = name.clone(); // always the sanitized file_name, never the caller's kind
+        }
         if name.as_deref().is_none_or(|n| n.trim().is_empty()) && kind == Kind::File {
             // Learn the server's name (Content-Disposition) and size; offline adds still work.
             if let Ok(Ok(p)) = tokio::time::timeout(
@@ -283,6 +288,7 @@ impl Core {
         let category = req.category.unwrap_or_else(|| match &kind {
             Kind::Media {
                 choice: MediaChoice::Audio { .. },
+                ..
             } => "Music".into(),
             Kind::Media { .. } => "Video".into(),
             Kind::File => category_for(&s, &name),
@@ -399,6 +405,7 @@ impl Core {
             let _ = std::fs::remove_file(part_path(&d.dir, &d.file_name));
         }
         let _ = std::fs::remove_dir_all(self.partial_dir(id));
+        let _ = std::fs::remove_dir_all(stage_dir(&d));
         if let (true, Some(p)) = (delete_file, &d.path) {
             let _ = std::fs::remove_file(p);
         }
@@ -608,6 +615,7 @@ impl Core {
                     tags: true,
                     normalize: false,
                 },
+                name: None,
             },
             file_name: input
                 .file_name()
@@ -1007,7 +1015,9 @@ impl Core {
         } else {
             match &d.kind {
                 Kind::File => self.run_file(&d, &run).await,
-                Kind::Media { choice } => self.run_media(&d, choice, &run).await,
+                Kind::Media { choice, name } => {
+                    self.run_media(&d, choice, name.as_deref(), &run).await
+                }
             }
         };
         self.finish(&d, &run, outcome).await;
@@ -1136,10 +1146,12 @@ impl Core {
         self: &Arc<Self>,
         d: &Download,
         choice: &MediaChoice,
+        name: Option<&str>,
         run: &Running,
     ) -> Outcome {
         let id = d.id;
         let tmp = self.partial_dir(id);
+        let stage = stage_dir(d);
         let cookie = self.lock().headers.get(&id).and_then(|h| {
             h.iter()
                 .find(|(k, _)| k.eq_ignore_ascii_case("cookie"))
@@ -1157,20 +1169,23 @@ impl Core {
                 };
                 dm_media::convert(&self.tools, &input, *format, *kbps, tx, run.cancel.clone()).await
             } else {
-                std::fs::create_dir_all(&d.dir)
+                std::fs::create_dir_all(&stage)
                     .and_then(|_| std::fs::create_dir_all(&tmp))
                     .map_err(|e| MediaError::Failed(e.to_string()))?;
-                dm_media::download(
+                let p = dm_media::download(
                     &self.tools,
                     &d.url,
                     cookie.as_deref(),
                     choice,
-                    Path::new(&d.dir),
+                    name,
+                    &stage,
                     &tmp,
                     tx,
                     run.cancel.clone(),
                 )
-                .await
+                .await?;
+                rules::publish(&stage, &p, Path::new(&d.dir))
+                    .map_err(|e| MediaError::Failed(format!("can't move the finished file: {e}")))
             }
         };
         tokio::pin!(fut);
@@ -1190,8 +1205,14 @@ impl Core {
         };
         let out = match r {
             Ok(p) => Outcome::Done(p),
-            Err(MediaError::Cancelled) => return Outcome::Cancelled, // keep temp files for the resume
-            Err(e) => failed(e),
+            Err(MediaError::Cancelled) => {
+                let _ = std::fs::remove_dir(&stage); // only when empty: a finished file waits there for the resume
+                return Outcome::Cancelled; // keep temp files for the resume
+            }
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&stage);
+                failed(e)
+            }
         };
         let _ = std::fs::remove_dir_all(&tmp);
         out
@@ -1379,6 +1400,11 @@ fn check_url(url: &str) -> Result<()> {
         Ok(u) if matches!(u.scheme(), "http" | "https") => Ok(()),
         _ => Err(CoreError::Invalid(format!("not an http(s) URL: {url}"))),
     }
+}
+
+/// yt-dlp's output folder for a media job, inside the target folder so the final move is a rename.
+fn stage_dir(d: &Download) -> PathBuf {
+    Path::new(&d.dir).join(format!(".dm-{}", d.id))
 }
 
 fn is_convert(d: &Download) -> bool {

@@ -22,7 +22,13 @@ pub enum Status {
 #[serde(rename_all = "camelCase", tag = "type")]
 pub enum Kind {
     File,
-    Media { choice: MediaChoice },
+    Media {
+        choice: MediaChoice,
+        /// Sanitized file name stem from `AddRequest.file_name` (core sets it; yt-dlp adds the extension).
+        /// None: "title [id]".
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -65,7 +71,7 @@ pub struct AddRequest {
     pub url: String,
     /// Default: Kind::File.
     pub kind: Option<Kind>,
-    /// Default: from the server / URL.
+    /// Default: from the server / URL. For `Kind::Media`: the stem without extension, else "title [id]".
     pub file_name: Option<String>,
     /// Default: the category's folder.
     pub dir: Option<String>,

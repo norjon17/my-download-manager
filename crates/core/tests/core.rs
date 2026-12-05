@@ -381,3 +381,32 @@ async fn capture_ask_waits_for_answer() {
     );
     core.shutdown().await;
 }
+
+/// A media row's custom stem comes only from the sanitized `file_name`, never from the caller's `kind`.
+#[tokio::test]
+async fn media_name_is_the_sanitized_file_name() {
+    let tmp = tempfile::tempdir().unwrap();
+    let core = open(tmp.path(), false).await;
+    let kind: dm_core::Kind = serde_json::from_str(
+        r#"{"type":"media","name":"../evil","choice":{"mode":"audio","format":"mp3","kbps":128,"coverArt":false,"tags":false,"normalize":false}}"#,
+    )
+    .unwrap();
+    let add = |file_name: Option<&str>| {
+        core.add(AddRequest {
+            url: "https://v.test/watch?v=1".into(),
+            kind: Some(kind.clone()),
+            file_name: file_name.map(String::from),
+            ..Default::default()
+        })
+    };
+    let name = |d: Download| match d.kind {
+        dm_core::Kind::Media { name, .. } => name,
+        _ => panic!("not media"),
+    };
+    assert_eq!(
+        name(add(Some("My: clip?")).await.unwrap()),
+        Some("My clip".into())
+    );
+    assert_eq!(name(add(None).await.unwrap()), None);
+    assert_eq!(name(add(Some(" ")).await.unwrap()), None);
+}

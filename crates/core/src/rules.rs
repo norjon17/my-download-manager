@@ -96,6 +96,29 @@ pub(crate) fn unique_name(dir: &Path, name: &str, taken: &HashSet<String>) -> St
         .unwrap()
 }
 
+/// Moves yt-dlp's finished `main` from `stage` into `dir` without replacing anything
+/// (`x.mp4`, else `x (1).mp4`, …), then any side files (`x.en.vtt`) under main's final stem,
+/// then removes `stage` if it is empty. Returns main's new path.
+pub(crate) fn publish(stage: &Path, main: &Path, dir: &Path) -> std::io::Result<PathBuf> {
+    let file = main.file_name().unwrap_or_default();
+    let to = dm_engine::finalize(main, &dir.join(file))?;
+    let (old, new) = (
+        main.file_stem().unwrap_or_default().to_string_lossy(),
+        to.file_stem().unwrap_or_default().to_string_lossy(),
+    );
+    for e in std::fs::read_dir(stage)?.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let name = name
+            .strip_prefix(&*old)
+            .map_or(name.clone(), |rest| format!("{new}{rest}"));
+        if let Err(err) = dm_engine::finalize(&e.path(), &dir.join(&name)) {
+            tracing::warn!("moving {name}: {err}"); // left in the stage folder, never deleted
+        }
+    }
+    let _ = std::fs::remove_dir(stage);
+    Ok(to)
+}
+
 pub(crate) fn part_path(dir: &str, file_name: &str) -> PathBuf {
     Path::new(dir).join(format!("{file_name}.dmpart"))
 }
@@ -154,6 +177,35 @@ mod tests {
         let taken = HashSet::from(["a (2).zip".to_string()]);
         assert_eq!(unique_name(d.path(), "a.zip", &taken), "a (3).zip");
         assert_eq!(unique_name(d.path(), "b", &taken), "b");
+    }
+
+    #[test]
+    fn publish_never_replaces_and_cleans_the_stage() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path();
+        let job = |id: u32, name: &str, sides: &[&str]| {
+            let stage = dir.join(format!(".dm-{id}"));
+            std::fs::create_dir_all(&stage).unwrap();
+            for s in sides {
+                std::fs::write(stage.join(s), s).unwrap();
+            }
+            std::fs::write(stage.join(name), id.to_string()).unwrap();
+            let to = publish(&stage, &stage.join(name), dir).unwrap();
+            assert!(!stage.exists());
+            to
+        };
+        // the same video twice
+        assert_eq!(job(1, "x [id].mp4", &[]), dir.join("x [id].mp4"));
+        assert_eq!(
+            job(2, "x [id].mp4", &["x [id].en.vtt"]),
+            dir.join("x [id] (1).mp4")
+        );
+        assert_eq!(std::fs::read(dir.join("x [id].mp4")).unwrap(), b"1");
+        assert_eq!(std::fs::read(dir.join("x [id] (1).mp4")).unwrap(), b"2");
+        assert!(dir.join("x [id] (1).en.vtt").is_file());
+        // a custom stem, as core sanitizes it before yt-dlp sees it
+        let stem = dm_engine::sanitize_file_name("My: clip?");
+        assert_eq!(job(3, &format!("{stem}.mp4"), &[]), dir.join("My clip.mp4"));
     }
 
     use proptest::prelude::*;

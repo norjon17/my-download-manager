@@ -6,7 +6,7 @@ side that uses it.
 | Seam | Source of truth |
 |---|---|
 | Engine API | `crates/engine/src/lib.rs` |
-| Media API | `crates/media/src/lib.rs`: `inspect(tools, url, cookies)`, `download(tools, url, cookies, choice, out_dir, temp_dir, events, cancel)`. `cookies: Option<&str>` is the browser's `Cookie` header value for `url`; yt-dlp gets it as a 0600 Netscape file scoped to `url`'s host (never argv), deleted when the call returns. When yt-dlp finds no formats with cookies ("Requested format is not available" / "Only images are available"), both retry once without them. `Tools::{status, update, reset}` in `crates/media/src/tools.rs` |
+| Media API | `crates/media/src/lib.rs`: `inspect(tools, url, cookies)`, `download(tools, url, cookies, choice, name, out_dir, temp_dir, events, cancel)`. `name: Option<&str>` is the file name stem (yt-dlp adds the extension), else `title [id]`. Core passes `out_dir` = `<dir>/.dm-<id>` (a per-job stage folder) and moves the result into `<dir>` as `x.mp4`, else `x (1).mp4`, … (side files such as `x.en.vtt` follow), so nothing is ever overwritten or reused; the stage is removed when the job finishes, fails or is removed (kept while paused only if it holds a finished file). `convert` names its output `x.mp3`, else `x (1).mp3`, …. `cookies: Option<&str>` is the browser's `Cookie` header value for `url`; yt-dlp gets it as a 0600 Netscape file scoped to `url`'s host (never argv), deleted when the call returns. When yt-dlp finds no formats with cookies ("Requested format is not available" / "Only images are available"), both retry once without them. `Tools::{status, update, reset}` in `crates/media/src/tools.rs` |
 | Core API and data model | `crates/core/src/lib.rs`, `crates/core/src/model.rs` |
 | UI data types | `app/src/api/types.ts` (mirror of `model.rs`, camelCase JSON) |
 | Tauri commands and events | below |
@@ -26,6 +26,13 @@ file named `portable` sits beside it.
 ## Tauri commands (app/src-tauri, called from app/src/api)
 
 Each one maps 1:1 to a `Core` method; arguments and results are camelCase JSON, errors are strings.
+
+`add_download {req}` takes an `AddRequest` (`model.rs`). `fileName` is the full file name for a plain
+download. For `kind: {type: "media"}` it is the file name **stem without extension** (e.g. `"My clip"`;
+yt-dlp picks the extension, and a trailing extension equal to the chosen container or audio format is
+dropped, so `"My clip.mp4"` does not become `My clip.mp4.mp4`). Core sanitizes it and stores it as
+`kind.name`; a `name` sent inside `kind` is ignored. Empty or missing: `title [id]`. Either way the
+collision rule above applies.
 
 `list_downloads`, `get_download {id}`, `probe_url {url}`, `add_download {req}`,
 `pause {id}`, `resume {id}`, `remove {id, deleteFile}`, `pause_all`, `resume_all`,

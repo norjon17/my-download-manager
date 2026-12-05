@@ -185,6 +185,9 @@ fn js_runtime(cmd: &mut Command, deno: Option<&Path>) {
 }
 
 /// Download one media item into `out_dir`. Returns the produced file.
+/// `name`: file name stem (yt-dlp adds the extension; a trailing one matching `choice` is dropped),
+/// else "title [id]". The caller sanitizes it. yt-dlp never overwrites (`--no-overwrites`), so give
+/// each job its own `out_dir` and move the file out with a collision-free rename.
 /// Partial files stay in `temp_dir` on cancel/failure, so calling again with the same `temp_dir` resumes.
 /// Progress: bytes; video and audio streams are summed, so `total` grows when the audio stream starts.
 /// `cookies`: the browser's `Cookie` header value for `url`; written to a 0600 file in `temp_dir`
@@ -195,6 +198,7 @@ pub async fn download(
     url: &str,
     cookies: Option<&str>,
     choice: &MediaChoice,
+    name: Option<&str>,
     out_dir: &Path,
     temp_dir: &Path,
     events: UnboundedSender<MediaEvent>,
@@ -222,7 +226,8 @@ pub async fn download(
             "--print",
             parse::FILE_PRINT,
         ])
-        .args(["-o", "%(title).180B [%(id).20B].%(ext)s"]) // bytes, not chars: names are capped at 255 bytes
+        .arg("-o")
+        .arg(output_template(name, choice))
         .arg("-P")
         .arg(prefixed("temp:", temp_dir))
         .arg("-P")
@@ -277,7 +282,7 @@ pub async fn download(
     }
 }
 
-/// Convert a local file with ffmpeg. Returns the produced file (never overwrites): `name.mp3`, else `name (2).mp3`, …
+/// Convert a local file with ffmpeg. Returns the produced file (never overwrites): `name.mp3`, else `name (1).mp3`, …
 /// Progress units are milliseconds of media, not bytes: `downloaded` = ms converted, `total` = duration in ms,
 /// `speed` = media ms per second (1000 = realtime), stage = Converting.
 pub async fn convert(
@@ -346,6 +351,27 @@ pub async fn convert(
             }))
         }
     }
+}
+
+/// yt-dlp's `-o`: `name` (`%` escaped, without a doubled extension), else "title [id]".
+fn output_template(name: Option<&str>, choice: &MediaChoice) -> String {
+    let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) else {
+        return "%(title).180B [%(id).20B].%(ext)s".into(); // bytes, not chars: names are capped at 255 bytes
+    };
+    let ext = match choice {
+        MediaChoice::Video { container, .. } => match container {
+            Container::Mp4 => "mp4",
+            Container::Mkv => "mkv",
+            Container::Webm => "webm",
+        },
+        MediaChoice::Audio { format, .. } => parse::audio_codec(*format).0,
+    };
+    let cut = name.len().saturating_sub(ext.len() + 1);
+    let stem = match name.get(cut..) {
+        Some(tail) if cut > 0 && tail.eq_ignore_ascii_case(&format!(".{ext}")) => &name[..cut],
+        _ => name,
+    };
+    format!("{}.%(ext)s", stem.replace('%', "%%"))
 }
 
 fn check_url(url: &str) -> Result<(), MediaError> {
@@ -458,8 +484,8 @@ fn remember(log: &mut VecDeque<String>, line: &str) {
 /// Reserves `<stem>.<ext>` (or `<stem> (n).<ext>`) next to `input` by creating it empty, so no one else takes it.
 fn free_name(input: &Path, ext: &str) -> std::io::Result<PathBuf> {
     let stem = input.file_stem().unwrap_or_default().to_string_lossy();
-    for n in 1.. {
-        let name = if n == 1 {
+    for n in 0.. {
+        let name = if n == 0 {
             format!("{stem}.{ext}")
         } else {
             format!("{stem} ({n}).{ext}")
@@ -561,6 +587,49 @@ mod tests {
     }
 
     #[test]
+    fn output_template_uses_the_custom_stem() {
+        let video = |container| MediaChoice::Video {
+            selector: "b".into(),
+            container,
+            subtitles: false,
+            embed_thumbnail_and_chapters: false,
+        };
+        let mp4 = video(Container::Mp4);
+        assert_eq!(
+            output_template(None, &mp4),
+            "%(title).180B [%(id).20B].%(ext)s"
+        );
+        assert_eq!(
+            output_template(Some("  "), &mp4),
+            output_template(None, &mp4)
+        );
+        assert_eq!(output_template(Some("My clip"), &mp4), "My clip.%(ext)s");
+        assert_eq!(
+            output_template(Some("My clip.MP4"), &mp4),
+            "My clip.%(ext)s"
+        );
+        assert_eq!(output_template(Some("a.mkv"), &mp4), "a.mkv.%(ext)s");
+        assert_eq!(
+            output_template(Some("a.mkv"), &video(Container::Mkv)),
+            "a.%(ext)s"
+        );
+        assert_eq!(output_template(Some(".mp4"), &mp4), ".mp4.%(ext)s"); // never an empty stem
+        assert_eq!(
+            output_template(Some("100%(id)s é"), &mp4),
+            "100%%(id)s é.%(ext)s"
+        );
+        let mp3 = MediaChoice::Audio {
+            format: AudioFormat::Mp3,
+            kbps: 192,
+            cover_art: false,
+            tags: false,
+            normalize: false,
+        };
+        assert_eq!(output_template(Some("song.mp3"), &mp3), "song.%(ext)s");
+        assert_eq!(output_template(Some("éé"), &mp3), "éé.%(ext)s"); // no slicing inside a char
+    }
+
+    #[test]
     fn free_name_never_reuses_a_file() {
         let dir = tempfile::tempdir().unwrap();
         let input = dir.path().join("song.mp3");
@@ -571,11 +640,11 @@ mod tests {
         );
         assert_eq!(
             free_name(&input, "mp3").unwrap(),
-            dir.path().join("song (2).mp3")
+            dir.path().join("song (1).mp3")
         );
         assert_eq!(
             free_name(&input, "mp3").unwrap(),
-            dir.path().join("song (3).mp3")
+            dir.path().join("song (2).mp3")
         );
         assert_eq!(std::fs::read(&input).unwrap(), b"x");
     }
@@ -721,10 +790,10 @@ mod tests {
         .unwrap();
         assert_eq!(
             (mp3, mp3b),
-            (dir.path().join("clip.mp3"), dir.path().join("clip (2).mp3"))
+            (dir.path().join("clip.mp3"), dir.path().join("clip (1).mp3"))
         );
         assert!(
-            std::fs::metadata(dir.path().join("clip (2).mp3"))
+            std::fs::metadata(dir.path().join("clip (1).mp3"))
                 .unwrap()
                 .len()
                 > 1000
