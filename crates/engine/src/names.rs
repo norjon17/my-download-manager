@@ -15,7 +15,7 @@ const RESERVED: [&str; 30] = [
 
 /// Bidi controls let `invoice\u{202E}fdp.exe` display as `invoiceexe.pdf`.
 fn is_bidi(c: char) -> bool {
-    matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+    matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 pub fn sanitize_file_name(name: &str) -> String {
@@ -39,7 +39,8 @@ pub fn sanitize_file_name(name: &str) -> String {
     }
     let stem = s.split('.').next().unwrap_or("").trim_end();
     if RESERVED.iter().any(|r| r.eq_ignore_ascii_case(stem)) {
-        s.insert(0, '_');
+        // Once more with the prefix: it can push a 200-byte name over the limit.
+        return sanitize_file_name(&format!("_{s}"));
     }
     if s.is_empty() { "download".into() } else { s }
 }
@@ -213,6 +214,95 @@ mod tests {
         assert_eq!(u("http://h/a/my%20file.zip?x=1").unwrap(), "my file.zip");
         assert_eq!(u("http://h/dir/").unwrap(), "dir");
         assert_eq!(u("http://h/"), None);
+    }
+
+    use proptest::prelude::*;
+
+    /// Names built from the characters that matter: separators, dots, spaces, reserved stems, bidi, multi-byte.
+    fn nasty() -> impl Strategy<Value = String> {
+        let piece = prop_oneof![
+            any::<String>(),
+            "[ ./\\\\:*?\"<>|\u{0}\u{1f}\u{7f}\u{85}\u{061C}\u{200E}\u{200F}\u{202A}-\u{202E}\u{2066}-\u{2069}aé日𝄞]{0,40}",
+            prop::sample::select(RESERVED.to_vec()).prop_map(String::from),
+            "[a-zé]{150,260}",
+            Just(" ".repeat(300)),
+        ];
+        prop::collection::vec(piece, 0..6).prop_map(|v| v.concat())
+    }
+
+    fn assert_safe(s: &str) {
+        assert!(!s.is_empty());
+        assert!(s.len() <= MAX_BYTES, "{} bytes: {s:?}", s.len());
+        assert!(
+            !s.chars()
+                .any(|c| c.is_control() || is_bidi(c) || r#"/\:*?"<>|"#.contains(c)),
+            "{s:?}"
+        );
+        assert!(
+            !s.starts_with([' ', '.']) && !s.ends_with([' ', '.']),
+            "{s:?}"
+        );
+        let stem = s.split('.').next().unwrap().trim_end();
+        assert!(
+            !RESERVED.iter().any(|r| r.eq_ignore_ascii_case(stem)),
+            "reserved: {s:?}"
+        );
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2000))]
+
+        #[test]
+        fn sanitize_is_always_safe(name in nasty()) {
+            let s = sanitize_file_name(&name);
+            assert_safe(&s);
+            prop_assert_eq!(sanitize_file_name(&s), s.clone(), "not idempotent");
+        }
+
+        #[test]
+        fn sanitize_keeps_short_extensions(stem in "[a-z]{1,400}", ext in "[a-z0-9]{1,10}") {
+            let s = sanitize_file_name(&format!("{stem}.{ext}"));
+            prop_assert!(s.ends_with(&format!(".{ext}")), "{}", s);
+        }
+
+        #[test]
+        fn disposition_never_panics(v in prop_oneof![
+            any::<String>(),
+            "(attachment|inline)?(; ?(file)?name\\*?=\"?[^\"]{0,20}\"?(''|'en')?(%[0-9A-Fa-f]{0,2}|[a-z;\\\\\"])*){0,4}",
+        ]) {
+            if let Some(n) = disposition_name(&v) {
+                prop_assert!(!n.is_empty());
+                assert_safe(&sanitize_file_name(&n));
+            }
+        }
+
+        #[test]
+        fn disposition_quoted_round_trip(name in "[^\"\\\\\u{0}-\u{1f}\u{7f}]{1,40}") {
+            let quoted = format!("attachment; filename=\"{name}\"; size=3");
+            prop_assert_eq!(disposition_name(&quoted), Some(name.clone()));
+            let enc = percent_encoding::utf8_percent_encode(&name, percent_encoding::NON_ALPHANUMERIC);
+            let ext = format!("attachment; filename=\"x\"; filename*=UTF-8''{enc}");
+            prop_assert_eq!(disposition_name(&ext), Some(name));
+        }
+
+        #[test]
+        fn url_name_never_panics(path in "(/[^/?#]{0,12}){0,5}/?", q in "(\\?[^#]{0,10})?") {
+            let u = url::Url::parse(&format!("http://h{path}{q}"));
+            if let Some(n) = u.ok().and_then(|u| url_name(&u)) {
+                prop_assert!(!n.is_empty());
+                assert_safe(&sanitize_file_name(&n));
+            }
+        }
+    }
+
+    #[test]
+    fn reserved_stem_at_the_length_limit_stays_within_limit() {
+        // "CON." + 196 bytes is exactly 200; the "_" prefix used to make it 201.
+        let s = sanitize_file_name(&format!("CON.{}", "a".repeat(196)));
+        assert_safe(&s);
+        assert!(s.starts_with("_CON."), "{s}");
+        // A cut that leaves only "CON" + spaces must still be caught.
+        assert_safe(&sanitize_file_name(&format!("CON{}x.txt", " ".repeat(300))));
     }
 
     #[test]

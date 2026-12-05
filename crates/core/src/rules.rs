@@ -154,6 +154,55 @@ mod tests {
         assert_eq!(unique_name(d.path(), "b", &taken), "b");
     }
 
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2000))]
+
+        #[test]
+        fn valid_hm_matches_the_spec(s in prop_oneof![
+            any::<String>(),
+            "[0-9+ -]{0,3}:[0-9+ -]{0,3}",
+            "[0-2٣][0-9]:[0-6][0-9]",
+            ".{2}:.{2}",
+        ]) {
+            let b = s.as_bytes();
+            let digits = |i: usize, j: usize| -> Option<u32> {
+                b[i..j].iter().all(u8::is_ascii_digit).then(|| s[i..j].parse().unwrap())
+            };
+            let want = b.len() == 5 && b[2] == b':'
+                && digits(0, 2).is_some_and(|h| h < 24)
+                && digits(3, 5).is_some_and(|m| m < 60);
+            prop_assert_eq!(valid_hm(&s), want, "{:?}", s);
+        }
+
+        #[test]
+        fn every_real_time_is_valid(h in 0u32..24, m in 0u32..60) {
+            let s = format!("{h:02}:{m:02}");
+            prop_assert!(valid_hm(&s));
+        }
+
+        #[test]
+        fn name_from_url_is_safe(path in "(/[^?#]{0,30}){0,4}", host in "[a-z]{1,8}") {
+            let n = name_from_url(&format!("https://{host}{path}"));
+            prop_assert!(!n.is_empty() && n.len() <= 200);
+            prop_assert!(!n.contains(['/', '\\', '\0']), "{:?}", n);
+            prop_assert_eq!(dm_engine::sanitize_file_name(&n), n);
+        }
+
+        #[test]
+        fn name_from_any_string_never_panics(s in any::<String>()) {
+            prop_assert!(!name_from_url(&s).is_empty());
+        }
+
+        #[test]
+        fn category_is_always_known(name in any::<String>()) {
+            let s = default_settings(Path::new("/dl"));
+            let c = category_for(&s, &name);
+            prop_assert!(s.categories.iter().any(|k| k.name == c));
+        }
+    }
+
     #[test]
     fn hm() {
         assert!(valid_hm("01:00") && valid_hm("23:59"));

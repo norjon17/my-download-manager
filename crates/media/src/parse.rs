@@ -111,7 +111,7 @@ fn video_formats(formats: &[&Value], duration: Option<f64>) -> Vec<MediaFormat> 
                 Some(Some(0))
             };
             let approx_size = match (size(f, duration), audio) {
-                (Some(v), Some(Some(a))) => Some(v + a),
+                (Some(v), Some(Some(a))) => Some(v.saturating_add(a)),
                 (Some(v), None) => Some(v), // site has no separate audio: the video stream is all there is
                 _ => None,
             };
@@ -247,7 +247,12 @@ pub fn friendly_error(stderr: &str) -> MediaError {
         .iter()
         .find(|(needles, _)| needles.iter().any(|n| lower.contains(n)))
         .map(|(_, t)| t.to_string());
-    MediaError::Failed(text.unwrap_or_else(|| line.trim_start_matches("ERROR:").trim().to_string()))
+    let text = text.unwrap_or_else(|| line.trim_start_matches("ERROR:").trim().to_string());
+    MediaError::Failed(if text.is_empty() {
+        "yt-dlp failed".into()
+    } else {
+        text
+    })
 }
 
 // ---------- yt-dlp download progress ----------
@@ -286,7 +291,9 @@ impl DlProgress {
         let (done, total, estimate, speed, eta) = (n(), n(), n(), n(), n());
         let format_id = p.next().unwrap_or_default();
         if format_id != self.format_id {
-            self.base += self.total.unwrap_or(0).max(self.done);
+            self.base = self
+                .base
+                .saturating_add(self.total.unwrap_or(0).max(self.done));
             (self.format_id, self.done, self.total) = (format_id.to_string(), 0, None);
         }
         self.done = done.unwrap_or(self.done);
@@ -295,9 +302,12 @@ impl DlProgress {
     }
 
     fn event(&self, speed: u64, eta_secs: Option<u64>, stage: Stage) -> DlLine {
-        let total = self.total.map(|t| self.base + t.max(self.done));
+        // saturating: yt-dlp may print `inf` or huge sizes, which cast to u64::MAX
+        let total = self
+            .total
+            .map(|t| self.base.saturating_add(t.max(self.done)));
         DlLine::Event(MediaEvent::Progress {
-            downloaded: self.base + self.done,
+            downloaded: self.base.saturating_add(self.done),
             total,
             speed,
             eta_secs,
@@ -640,6 +650,177 @@ mod tests {
             normalize: false,
         });
         assert!(!w.contains(&"--embed-thumbnail".to_string()));
+    }
+
+    use proptest::prelude::*;
+
+    fn num_str() -> impl Strategy<Value = String> {
+        prop_oneof![
+            Just("NA".to_string()),
+            any::<u32>().prop_map(|n| n.to_string()),
+            any::<f64>().prop_map(|n| n.to_string()),
+            Just("1e30".to_string()),
+            Just("-5".to_string()),
+            Just("inf".to_string()),
+            Just("NaN".to_string()),
+        ]
+    }
+
+    /// Lines shaped like our --progress-template output, plus noise.
+    fn dl_line() -> impl Strategy<Value = String> {
+        prop_oneof![
+            any::<String>(),
+            (prop::collection::vec(num_str(), 0..6), "[ -~]{0,8}")
+                .prop_map(|(n, id)| format!("DMP {} {id}", n.join(" "))),
+            "DMPP (started|finished)? ?[A-Za-z]{0,10}",
+            "DMFILE .{0,20}",
+        ]
+    }
+
+    fn json_value() -> impl Strategy<Value = Value> {
+        let leaf = prop_oneof![
+            Just(Value::Null),
+            any::<bool>().prop_map(Value::from),
+            any::<u64>().prop_map(Value::from),
+            any::<i64>().prop_map(Value::from),
+            any::<f64>().prop_map(Value::from),
+            prop_oneof![
+                any::<String>(),
+                prop::sample::select(vec![
+                    "none",
+                    "avc1.64",
+                    "vp9",
+                    "mp4a.40.2",
+                    "playlist",
+                    "is_live",
+                    "is_upcoming"
+                ])
+                .prop_map(String::from),
+            ]
+            .prop_map(Value::from),
+        ];
+        let keys = prop::sample::select(vec![
+            "_type",
+            "entries",
+            "url",
+            "webpage_url",
+            "title",
+            "formats",
+            "vcodec",
+            "acodec",
+            "height",
+            "fps",
+            "tbr",
+            "abr",
+            "filesize",
+            "filesize_approx",
+            "has_drm",
+            "duration",
+            "is_live",
+            "live_status",
+            "thumbnail",
+        ]);
+        leaf.prop_recursive(4, 64, 8, move |inner| {
+            prop_oneof![
+                prop::collection::vec(inner.clone(), 0..8).prop_map(Value::from),
+                prop::collection::vec((keys.clone().prop_map(String::from), inner), 0..10)
+                    .prop_map(|kv| Value::Object(kv.into_iter().collect())),
+            ]
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2000))]
+
+        #[test]
+        fn parse_info_never_panics_on_text(s in any::<String>()) {
+            let _ = parse_info(&s, "u");
+        }
+
+        #[test]
+        fn parse_info_formats_are_distinct_best_first(v in json_value()) {
+            if let Ok(info) = parse_info(&v.to_string(), "u") {
+                let h: Vec<_> = info.formats.iter().filter_map(|f| f.height).collect();
+                prop_assert!(h.windows(2).all(|w| w[0] > w[1]), "{:?}", h);
+                prop_assert!(info.formats.iter().all(|f| !f.selector.is_empty() && !f.label.is_empty()));
+            }
+        }
+
+        #[test]
+        fn dl_progress_never_panics_and_total_covers_done(lines in prop::collection::vec(dl_line(), 0..20)) {
+            let mut p = DlProgress::default();
+            for l in &lines {
+                if let Some(DlLine::Event(MediaEvent::Progress { downloaded, total, .. })) = p.feed(l) {
+                    prop_assert!(total.is_none_or(|t| t >= downloaded));
+                }
+            }
+        }
+
+        #[test]
+        fn dl_progress_is_monotonic_across_streams(
+            streams in prop::collection::vec(prop::collection::vec(0u64..1 << 40, 1..6), 1..4)
+        ) {
+            let mut p = DlProgress::default();
+            let mut last = 0;
+            for (i, steps) in streams.iter().enumerate() {
+                let mut done = 0;
+                for s in steps {
+                    done += s;
+                    let Some(DlLine::Event(MediaEvent::Progress { downloaded, .. })) =
+                        p.feed(&format!("DMP {done} NA NA NA NA f{i}")) else { panic!("no event") };
+                    prop_assert!(downloaded >= last, "{} < {}", downloaded, last);
+                    last = downloaded;
+                }
+            }
+        }
+
+        #[test]
+        fn ffmpeg_lines_never_panic(
+            lines in prop::collection::vec(prop_oneof![
+                any::<String>(),
+                ("(out_time_us|out_time_ms|speed|progress)", prop_oneof![num_str(), "[0-9.]{0,6}x?".prop_map(String::from)])
+                    .prop_map(|(k, v)| format!("{k}={v}")),
+            ], 0..20),
+            total in prop::option::of(any::<u64>()),
+        ) {
+            let mut p = FfProgress::default();
+            for l in &lines {
+                if let Some(MediaEvent::Progress { total: t, eta_secs, .. }) = p.feed(l, total) {
+                    prop_assert_eq!(t, total);
+                    prop_assert!(total.is_some() || eta_secs.is_none());
+                }
+            }
+            let _ = probe(&lines.join("\n"));
+        }
+
+        #[test]
+        fn probe_never_panics(s in prop_oneof![
+            any::<String>(),
+            "( *Duration: [0-9:.N/A-]{0,14}(, .{0,10})?\n| *Stream #[0-9:]{0,4}.{0,6}(Audio: )?[a-z ,]{0,10}\n){0,4}",
+        ]) {
+            let _ = probe(&s);
+        }
+
+        #[test]
+        fn friendly_error_is_never_blank(s in prop_oneof![any::<String>(), "((ERROR|WARNING):? ?[ -~]{0,20}\n?){0,4}"]) {
+            prop_assert!(!friendly_error(&s).to_string().trim().is_empty(), "{:?}", s);
+        }
+    }
+
+    #[test]
+    fn huge_sizes_saturate_instead_of_overflowing() {
+        let max = u64::MAX;
+        let j = format!(
+            r#"{{"formats":[{{"vcodec":"avc1","acodec":"none","height":720,"filesize":{max}}},{{"vcodec":"none","acodec":"mp4a","filesize":5}}]}}"#
+        );
+        assert_eq!(
+            parse_info(&j, "u").unwrap().formats[0].approx_size,
+            Some(max)
+        );
+        let mut p = DlProgress::default();
+        p.feed("DMP inf NA NA NA NA 137");
+        assert_eq!(ev(p.feed("DMP 1e30 1e30 NA NA NA 140")).0, max);
+        assert_eq!(friendly_error("ERROR:").to_string(), "yt-dlp failed");
     }
 
     #[test]

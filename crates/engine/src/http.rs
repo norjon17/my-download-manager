@@ -160,3 +160,65 @@ pub fn is_web_page(p: &Probe) -> bool {
     ];
     html && ext.is_some_and(|e| !page.contains(&e.as_str()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+    use reqwest::header::HeaderValue;
+
+    fn with(k: header::HeaderName, v: &[u8]) -> Option<HeaderMap> {
+        let mut h = HeaderMap::new();
+        h.insert(k, HeaderValue::from_bytes(v).ok()?);
+        Some(h)
+    }
+
+    #[test]
+    fn content_range_examples() {
+        let cr = |v: &str| content_range(&with(header::CONTENT_RANGE, v.as_bytes()).unwrap());
+        assert_eq!(cr("bytes 0-99/1000"), Some((0, Some(1000))));
+        assert_eq!(cr("bytes 5-9/*"), Some((5, None)));
+        assert_eq!(cr("bytes */1000"), None); // 416 form: no start
+        assert_eq!(cr("items 0-1/2"), None);
+        assert_eq!(cr("bytes 99999999999999999999-1/2"), None);
+        assert_eq!(content_range(&HeaderMap::new()), None);
+    }
+
+    #[test]
+    fn retry_after_examples() {
+        let ra = |v: &str| retry_after(&with(header::RETRY_AFTER, v.as_bytes()).unwrap());
+        assert_eq!(ra(" 7 "), Some(Duration::from_secs(7)));
+        assert_eq!(ra("86400"), Some(Duration::from_secs(300))); // capped
+        assert_eq!(ra("Wed, 21 Oct 2015 07:28:00 GMT"), None);
+        assert_eq!(ra("-1"), None);
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2000))]
+
+        #[test]
+        fn content_range_never_panics(v in prop::collection::vec(any::<u8>(), 0..40)) {
+            if let Some(h) = with(header::CONTENT_RANGE, &v) {
+                let _ = content_range(&h);
+            }
+        }
+
+        #[test]
+        fn content_range_round_trip(a: u64, len: u64, total in prop::option::of(any::<u64>())) {
+            let total_s = total.map_or("*".into(), |t| t.to_string());
+            let v = format!("bytes {a}-{}/{total_s}", a.saturating_add(len));
+            let h = with(header::CONTENT_RANGE, v.as_bytes()).unwrap();
+            prop_assert_eq!(content_range(&h), Some((a, total)));
+        }
+
+        #[test]
+        fn retry_after_is_bounded(v in prop_oneof![
+            prop::collection::vec(any::<u8>(), 0..30),
+            any::<u64>().prop_map(|n| n.to_string().into_bytes()),
+        ]) {
+            if let Some(d) = with(header::RETRY_AFTER, &v).and_then(|h| retry_after(&h)) {
+                prop_assert!(d <= Duration::from_secs(300));
+            }
+        }
+    }
+}

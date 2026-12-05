@@ -354,3 +354,134 @@ async fn idle_workers_steal_by_splitting() {
     assert_file(&part, size);
     assert!(fin.resume.segments.len() >= 4, "{:?}", fin.resume.segments);
 }
+
+/// One run that is interrupted after `at`: gracefully (cancel) or like a crash (the task is
+/// dropped, so only checkpoints already sent survive). Returns the state a restart would load,
+/// or `None` when the download finished first.
+async fn interrupted(
+    url: &str,
+    part: &Path,
+    prev: Option<Resume>,
+    at: Duration,
+    crash: bool,
+) -> Option<Option<Resume>> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let cancel = CancellationToken::new();
+    let job = Job {
+        url: url.into(),
+        headers: vec![],
+        part_path: part.into(),
+        connections: 4,
+    };
+    let mut task = tokio::spawn(run(
+        job,
+        prev.clone(),
+        vec![],
+        Hosts::default(),
+        tx,
+        cancel.clone(),
+    ));
+    let r = tokio::select! {
+        r = &mut task => r.unwrap(),
+        _ = tokio::time::sleep(at) => {
+            if crash {
+                task.abort();
+                let _ = task.await;
+                Err(Error::Cancelled)
+            } else {
+                cancel.cancel();
+                task.await.unwrap()
+            }
+        }
+    };
+    let mut ck = None;
+    while let Ok(e) = rx.try_recv() {
+        if let Event::Checkpoint(c) = e {
+            ck = Some(c);
+        }
+    }
+    match r {
+        Ok(_) => None,
+        Err(Error::Cancelled) => {
+            if !crash {
+                assert!(ck.is_some(), "a cancel must leave a checkpoint");
+            }
+            let state = ck.or(prev);
+            // Whatever a restart would load must already be on disk.
+            if let Some(s) = &state {
+                let data = std::fs::read(part).unwrap();
+                for g in &s.segments {
+                    if let Some(i) =
+                        (g.start..g.start + g.done).find(|&i| data[i as usize] != byte_at(i))
+                    {
+                        panic!("checkpoint claims byte {i} but it is wrong on disk");
+                    }
+                }
+            }
+            Some(state)
+        }
+        Err(e) => panic!("unexpected error: {e:?}"),
+    }
+}
+
+/// Interrupt at seeded random points, restart from the saved state each time, finish, compare.
+async fn chaos(seed: u64, size: u64, rate: u64, crash_ratio: f64, window_ms: (u64, u64)) {
+    use rand::{Rng, SeedableRng};
+    let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
+    let srv = TestServer::start(Opts {
+        rate: Some(rate),
+        reset_after: Some(rng.random_range(MIB / 2..2 * MIB)),
+        ..opts(size)
+    })
+    .await;
+    let d = tempfile::tempdir().unwrap();
+    let part = d.path().join("f.dmpart");
+    let mut state = None;
+    for _ in 0..rng.random_range(3..7) {
+        let at = Duration::from_millis(rng.random_range(window_ms.0..window_ms.1));
+        let crash = rng.random_bool(crash_ratio);
+        match interrupted(&srv.url(), &part, state.clone(), at, crash).await {
+            Some(s) => state = s,
+            None => break, // finished before the interruption
+        }
+    }
+    let mut run = Run::new(srv.url(), &part, 4);
+    run.resume = state;
+    let (r, _) = run.go().await;
+    assert_eq!(r.unwrap().size, size, "seed {seed}");
+    assert_file(&part, size);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn random_cancels_then_resume_is_byte_identical() {
+    for seed in 0..4 {
+        chaos(seed, 4 * MIB, 3 * MIB, 0.0, (20, 300)).await;
+    }
+}
+
+/// Crashes need runs past the 2 s periodic checkpoint, so this takes ~30 s.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "slow: cargo test -p dm-engine -- --ignored"]
+async fn random_crashes_then_resume_is_byte_identical() {
+    for seed in 100..104 {
+        chaos(seed, 12 * MIB, MIB, 0.7, (300, 3500)).await;
+    }
+}
+
+/// Throughput budget on loopback. The floor is far below what a laptop does (~1 GB/s) so CI
+/// runners don't flake; it catches pathological regressions (per-byte locking, tiny writes).
+#[tokio::test(flavor = "multi_thread")]
+async fn throughput_64_mib_eight_connections() {
+    let size = 64 * MIB;
+    let srv = TestServer::start(opts(size)).await;
+    let d = tempfile::tempdir().unwrap();
+    let part = d.path().join("f.dmpart");
+    let t = Instant::now();
+    let (r, _) = Run::new(srv.url(), &part, 8).go().await;
+    let secs = t.elapsed().as_secs_f64();
+    assert_eq!(r.unwrap().size, size);
+    let mbps = size as f64 / secs / 1e6;
+    eprintln!("64 MiB, 8 connections: {secs:.2} s = {mbps:.0} MB/s");
+    assert!(mbps > 40.0, "only {mbps:.0} MB/s");
+    assert_file(&part, size);
+}

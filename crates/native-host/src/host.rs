@@ -498,6 +498,99 @@ mod tests {
         assert_eq!(h.handle(br#"{"type":"list"}"#)["ok"], false);
     }
 
+    use proptest::prelude::*;
+
+    fn json_value() -> impl Strategy<Value = Value> {
+        let leaf = prop_oneof![
+            Just(Value::Null),
+            any::<bool>().prop_map(Value::from),
+            any::<i64>().prop_map(Value::from),
+            prop_oneof![
+                any::<String>(),
+                "(https?|ftp|file|javascript|HTTP|data):[ -~]{0,20}",
+            ]
+            .prop_map(Value::from),
+        ];
+        leaf.prop_recursive(4, 48, 6, |inner| {
+            prop_oneof![
+                prop::collection::vec(inner.clone(), 0..6).prop_map(Value::from),
+                prop::collection::vec(
+                    (
+                        prop::sample::select(vec![
+                            "url",
+                            "fileName",
+                            "referrer",
+                            "description",
+                            "headers",
+                            "dir",
+                            "queueId",
+                            "kind",
+                            "start",
+                            "x",
+                        ])
+                        .prop_map(String::from),
+                        inner,
+                    ),
+                    0..6,
+                )
+                .prop_map(|kv| Value::Object(kv.into_iter().collect())),
+            ]
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2000))]
+
+        #[test]
+        fn clean_item_keeps_only_allowed_fields(it in json_value()) {
+            if let Some(Value::Object(o)) = clean_item(&it) {
+                for k in o.keys() {
+                    prop_assert!(
+                        ["url", "fileName", "referrer", "description", "headers", "start"].contains(&k.as_str()),
+                        "leaked {}", k
+                    );
+                }
+                let scheme = o["url"].as_str().unwrap().split(':').next().unwrap().to_ascii_lowercase();
+                prop_assert!(["http", "https", "ftp"].contains(&scheme.as_str()));
+                prop_assert_eq!(&o["start"], &Value::Bool(true));
+                for h in o["headers"].as_array().unwrap() {
+                    let h = h.as_array().unwrap();
+                    prop_assert!(h.len() == 2 && h.iter().all(Value::is_string));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn handle_never_panics_on_odd_messages() {
+        let h = Host {
+            data_dir: None,
+            app_exe: "/nonexistent/dm-app".into(),
+            launch_wait: Duration::ZERO,
+        };
+        let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig::with_cases(300));
+        let msg = prop_oneof![
+            prop::collection::vec(any::<u8>(), 0..64),
+            (
+                prop::sample::select(vec!["capture", "nope", "list"]),
+                json_value()
+            )
+                .prop_map(|(t, items)| {
+                    serde_json::json!({"type": t, "items": items})
+                        .to_string()
+                        .into_bytes()
+                }),
+        ];
+        runner
+            .run(&msg, |raw| {
+                let r = h.handle(&raw);
+                prop_assert!(r["ok"].is_boolean(), "{}", r);
+                prop_assert_ne!(&r["error"], &serde_json::json!("internal error"));
+                Ok(())
+            })
+            .unwrap();
+    }
+
     #[test]
     fn rejects_bad_messages() {
         let t = tempfile::tempdir().unwrap();
