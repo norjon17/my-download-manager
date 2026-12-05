@@ -1,0 +1,38 @@
+# Rust
+/target/
+**/target/
+*.pdb
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Tauri
+app/src-tauri/gen/schemas/
+
+# Packaging output
+/dist/
+*.msi
+*.exe
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+
+# Secrets / local settings
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.swp

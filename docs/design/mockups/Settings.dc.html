@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings — Appearance</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6f8dff}a:hover{color:#a9bbff}
+</style>
+</helmet>
+<div style="width: 1040px; height: 680px; position: relative; overflow: hidden; border-radius: 14px; font-family: Geist, 'Segoe UI Variable Text', system-ui, sans-serif; font-size: {{fs}}; color: {{c.ink}}; background: {{c.canvas}}">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: {{c.ambient}}"></div>
+
+  <aside style="position: absolute; left: 8px; top: 8px; bottom: 8px; width: 212px; box-sizing: border-box; border-radius: 14px; padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; background: {{g.bg}}; backdrop-filter: {{g.filter}}; -webkit-backdrop-filter: {{g.filter}}; border: 1px solid {{g.border}}; box-shadow: {{g.shadow}}">
+    <sc-if value="{{showMac}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 8px; padding: 2px 4px 10px">
+        <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span>
+        <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span>
+        <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span>
+      </div>
+    </sc-if>
+    <div style="font-weight: 600; font-size: 15px; letter-spacing: -0.01em; padding: 4px 8px 10px">Settings</div>
+    <label style="height: 30px; margin-bottom: 8px; border-radius: 8px; border: 1px solid {{c.line2}}; background: {{c.well}}; color: {{c.ink3}}; display: flex; align-items: center; gap: 8px; padding: 0 10px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"></path></svg>
+      <input type="search" aria-label="Search settings" placeholder="Search settings" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 12px; color: {{c.ink}}">
+    </label>
+    <sc-for list="{{navs}}" as="n" hint-placeholder-count="12">
+      <button aria-current="{{n.cur}}" style="height: 30px; border: 0; border-radius: 7px; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 10px; padding: 0 8px; cursor: pointer; text-align: left; background: {{n.bg}}; color: {{n.ink}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+        <span>{{n.label}}</span>
+      </button>
+    </sc-for>
+    <button style="margin-top: auto; height: 30px; border-radius: 8px; border: 1px solid {{c.line2}}; background: transparent; color: {{c.ink2}}; font: inherit; font-size: 12px; cursor: pointer">Reset appearance to defaults</button>
+  </aside>
+
+  <main style="position: absolute; left: 228px; top: 8px; right: 8px; bottom: 8px; border-radius: 12px; overflow: hidden; background: {{c.sheet}}; border: 1px solid {{c.line}}">
+    <sc-if value="{{showWin}}" hint-placeholder-val="{{false}}">
+      <div style="position: absolute; top: 0; right: 0; display: flex">
+        <button aria-label="Minimize" style="width: 44px; height: 32px; border: 0; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="currentColor"></path></svg></button>
+        <button aria-label="Maximize" style="width: 44px; height: 32px; border: 0; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor"></rect></svg></button>
+        <button aria-label="Close" style="width: 44px; height: 32px; border: 0; border-top-right-radius: 11px; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"></path></svg></button>
+      </div>
+    </sc-if>
+    <sc-if value="{{showLinux}}" hint-placeholder-val="{{true}}">
+      <div style="position: absolute; top: 14px; right: 14px; display: flex; gap: 10px">
+        <button aria-label="Minimize" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 7h6" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+        <button aria-label="Maximize" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="2" y="2" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.5"></rect></svg></button>
+        <button aria-label="Close" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+      </div>
+    </sc-if>
+    <sc-if value="{{showUnified}}" hint-placeholder-val="{{false}}">
+      <div style="position: absolute; top: 14px; right: 14px; display: flex; gap: 6px">
+        <button aria-label="Minimize" style="width: 30px; height: 22px; border-radius: 7px; border: 1px solid {{g.border}}; background: {{g.bg}}; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6" stroke="currentColor" stroke-width="1.4"></path></svg></button>
+        <button aria-label="Maximize" style="width: 30px; height: 22px; border-radius: 7px; border: 1px solid {{g.border}}; background: {{g.bg}}; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"></rect></svg></button>
+        <button aria-label="Close" style="width: 30px; height: 22px; border-radius: 7px; border: 1px solid {{g.border}}; background: {{g.bg}}; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" stroke-width="1.4"></path></svg></button>
+      </div>
+    </sc-if>
+
+    <div style="padding: 18px 28px 0">
+      <h1 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em">Appearance</h1>
+      <p style="margin: 3px 0 0; font-size: 12px; color: {{c.ink3}}">How the app looks on this computer. Changes apply instantly.</p>
+    </div>
+
+    <section aria-label="Theme" style="padding: 16px 28px 0">
+      <h2 style="margin: 0 0 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}">THEME</h2>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{themes}}" as="x" hint-placeholder-count="3">
+          <button aria-pressed="{{x.pressed}}" onClick="{{x.pick}}" style="padding: 8px; border-radius: 11px; font: inherit; text-align: left; cursor: pointer; background: {{c.raised}}; color: {{c.ink}}; border: 1px solid {{x.border}}; box-shadow: {{x.ring}}">
+            <span style="display: block; height: 54px; border-radius: 7px; position: relative; overflow: hidden; background: {{x.tbg}}">
+              <span style="position: absolute; left: 5px; top: 5px; bottom: 5px; width: 26%; border-radius: 4px; background: {{x.tside}}; border: 1px solid {{x.tline}}"></span>
+              <span style="position: absolute; left: 33%; right: 5px; top: 5px; bottom: 5px; border-radius: 4px; background: {{x.tsheet}}"></span>
+              <span style="position: absolute; left: 38%; right: 30%; top: 13px; height: 4px; border-radius: 2px; background: {{x.tline}}"></span>
+              <span style="position: absolute; left: 38%; right: 12%; top: 24px; height: 4px; border-radius: 2px; background: {{acc}}"></span>
+              <span style="position: absolute; left: 38%; right: 40%; top: 35px; height: 4px; border-radius: 2px; background: {{x.tline}}"></span>
+            </span>
+            <span style="display: flex; justify-content: space-between; align-items: center; margin-top: 7px; font-size: 13px; font-weight: 500"><span>{{x.label}}</span><span style="font-size: 11px; font-weight: 400; color: {{c.ink3}}">{{x.hint}}</span></span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Glass material" style="padding: 16px 28px 0">
+      <h2 style="margin: 0 0 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}">GLASS MATERIAL</h2>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{mats}}" as="x" hint-placeholder-count="3">
+          <button aria-pressed="{{x.pressed}}" onClick="{{x.pick}}" style="padding: 8px; border-radius: 11px; font: inherit; text-align: left; cursor: pointer; background: {{c.raised}}; color: {{c.ink}}; border: 1px solid {{x.border}}; box-shadow: {{x.ring}}">
+            <span style="display: block; height: 58px; border-radius: 7px; position: relative; overflow: hidden; background: {{swatch}}">
+              <span style="position: absolute; left: 14px; right: 14px; top: 12px; height: 34px; box-sizing: border-box; border-radius: 9px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: {{c.ink}}; background: {{x.bg}}; backdrop-filter: {{x.filter}}; -webkit-backdrop-filter: {{x.filter}}; border: 1px solid {{x.gborder}}; box-shadow: {{x.shadow}}"><span>Downloading</span><span style="font-family: 'Geist Mono', monospace">48.6 MB/s</span></span>
+            </span>
+            <span style="display: block; margin-top: 7px; font-size: 13px; font-weight: 500">{{x.label}}</span>
+            <span style="display: block; margin-top: 1px; font-size: 11.5px; color: {{c.ink3}}">{{x.hint}}</span>
+          </button>
+        </sc-for>
+      </div>
+      <p style="margin: 8px 0 0; font-size: 11.5px; color: {{c.ink3}}; display: flex; align-items: center; gap: 6px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 11v6m0-10h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"></path></svg>
+        Auto: Solid is used when the system asks for reduced transparency or the GPU is software-rendered
+      </p>
+    </section>
+
+    <section aria-label="Details" style="margin: 14px 28px 0; border-radius: 11px; border: 1px solid {{c.line}}; background: {{c.raised}}; padding: 0 14px">
+      <div style="height: 46px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid {{c.line}}">
+        <span style="flex: 1"><span style="display: block; font-weight: 500; font-size: 13px">Accent color</span><span style="display: block; font-size: 11.5px; color: {{c.ink3}}">Active downloads, selection and focus rings</span></span>
+        <sc-for list="{{accents}}" as="a" hint-placeholder-count="6">
+          <button aria-label="{{a.name}}" aria-pressed="{{a.pressed}}" onClick="{{a.pick}}" style="width: 22px; height: 22px; border-radius: 50%; border: 0; cursor: pointer; background: {{a.hex}}; box-shadow: {{a.ring}}"></button>
+        </sc-for>
+      </div>
+      <sc-for list="{{segs}}" as="s" hint-placeholder-count="3">
+        <div style="height: 46px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid {{c.line}}">
+          <span style="flex: 1"><span style="display: block; font-weight: 500; font-size: 13px">{{s.label}}</span><span style="display: block; font-size: 11.5px; color: {{c.ink3}}">{{s.hint}}</span></span>
+          <span role="group" aria-label="{{s.label}}" style="display: flex; padding: 2px; border-radius: 8px; background: {{c.well}}">
+            <sc-for list="{{s.opts}}" as="o" hint-placeholder-count="2">
+              <button aria-pressed="{{o.pressed}}" onClick="{{o.pick}}" style="height: 26px; padding: 0 12px; border: 0; border-radius: 6px; font: inherit; font-size: 12px; cursor: pointer; background: {{o.bg}}; color: {{o.ink}}; box-shadow: {{o.shadow}}">{{o.label}}</button>
+            </sc-for>
+          </span>
+        </div>
+      </sc-for>
+      <div style="height: 46px; display: flex; align-items: center; gap: 12px">
+        <span style="flex: 1"><span style="display: block; font-weight: 500; font-size: 13px">Text size</span><span style="display: block; font-size: 11.5px; color: {{c.ink3}}">Applies to every window</span></span>
+        <button aria-label="Smaller text" onClick="{{smaller}}" style="width: 26px; height: 26px; border-radius: 7px; border: 1px solid {{c.line2}}; background: transparent; color: {{c.ink2}}; font: inherit; font-size: 11px; cursor: pointer">A</button>
+        <span aria-hidden="true" style="position: relative; width: 180px; height: 4px; border-radius: 2px; background: {{c.well}}">
+          <span style="position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; width: {{fsPct}}; background: {{acc}}"></span>
+          <span style="position: absolute; top: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; left: {{fsPct}}; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.35)"></span>
+        </span>
+        <button aria-label="Larger text" onClick="{{larger}}" style="width: 26px; height: 26px; border-radius: 7px; border: 1px solid {{c.line2}}; background: transparent; color: {{c.ink2}}; font: inherit; font-size: 15px; cursor: pointer">A</button>
+        <span style="width: 40px; text-align: right; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{c.ink2}}">{{fsLabel}}</span>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"os":{"editor":"enum","options":["windows","macos","linux"],"default":"linux"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"glass":{"editor":"enum","options":["liquid","frosted","solid"],"default":"liquid"},"accent":{"editor":"color","options":["#6f8dff","#2fcbe6","#2ed3a9","#f472b6"],"default":"#6f8dff"},"$preview":{"width":1040,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const set = (k, v) => () => this.setState({ [k]: v });
+    const os = this.props.os ?? 'linux';
+    const themeSel = s.theme ?? this.props.theme ?? 'dark';
+    const dark = themeSel !== 'light';
+    const glass = s.glass ?? this.props.glass ?? 'liquid';
+    const accSel = s.accent ?? this.props.accent ?? '#6f8dff';
+    const acc = (!dark && accSel === '#6f8dff') ? '#3d6bff' : accSel;
+    const density = s.density ?? 'comfortable';
+    const win = s.win ?? 'platform';
+    const motion = s.motion ?? 'full';
+    const fsz = s.fs ?? 13;
+    const c = dark ? {
+      canvas: '#07080b', ink: '#eef0f6', ink2: '#b3b9c7', ink3: '#8b93a5',
+      sheet: '#0d0e13', raised: '#13141b', well: '#1c1e27',
+      line: 'rgba(255,255,255,0.07)', line2: 'rgba(255,255,255,0.12)',
+      ambient: 'radial-gradient(480px 400px at 4% 10%, rgba(139,123,255,0.42), transparent 70%), radial-gradient(420px 360px at 10% 92%, rgba(46,203,230,0.30), transparent 70%), radial-gradient(600px 460px at 96% -10%, rgba(70,120,255,0.16), transparent 70%)'
+    } : {
+      canvas: '#e4e7ee', ink: '#1b2030', ink2: '#4c5568', ink3: '#5f6779',
+      sheet: '#fbfbfd', raised: '#f3f5f9', well: '#e6e9f0',
+      line: 'rgba(20,28,48,0.08)', line2: 'rgba(20,28,48,0.13)',
+      ambient: 'radial-gradient(480px 400px at 4% 10%, rgba(122,104,245,0.38), transparent 70%), radial-gradient(420px 360px at 10% 92%, rgba(18,172,208,0.30), transparent 70%), radial-gradient(600px 460px at 96% -10%, rgba(61,107,255,0.14), transparent 70%)'
+    };
+    const material = (m) => {
+      if (m === 'solid') return { bg: dark ? 'rgb(23,24,32)' : 'rgb(240,242,247)', filter: 'none', border: c.line2, shadow: '0 12px 32px -12px rgba(0,0,0,0.45)' };
+      if (m === 'frosted') return { bg: dark ? 'rgba(30,32,42,0.66)' : 'rgba(246,247,251,0.72)', filter: 'blur(12px) saturate(140%)', border: dark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.75)', shadow: dark ? '0 12px 32px -12px rgba(0,0,0,0.5)' : '0 12px 32px -14px rgba(20,28,48,0.22)' };
+      return { bg: dark ? 'rgba(22,23,31,0.52)' : 'rgba(250,251,253,0.55)', filter: 'blur(28px) saturate(170%)', border: dark ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.85)', shadow: dark ? 'inset 0 1px 0 rgba(255,255,255,0.08), 0 16px 48px -12px rgba(0,0,0,0.6)' : 'inset 0 1px 0 rgba(255,255,255,0.9), 0 16px 40px -14px rgba(20,28,48,0.28)' };
+    };
+    const g = material(glass);
+    const sel = dark ? 'rgba(111,141,255,0.16)' : 'rgba(61,107,255,0.10)';
+    const ringOn = '0 0 0 3px ' + (dark ? 'rgba(111,141,255,0.25)' : 'rgba(61,107,255,0.18)');
+    const card = (on) => ({ border: on ? acc : c.line, ring: on ? ringOn : 'none', pressed: on ? 'true' : 'false' });
+    const navs = [
+      ['General', 'M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6'],
+      ['Appearance', 'M12 21a9 9 0 1 1 0-18c5 0 9 3.6 9 8 0 2.8-2.2 4-4.5 4H15a2 2 0 0 0-1.4 3.4A1.6 1.6 0 0 1 12 21zM7.5 11h.01M10.5 7h.01M15 7.5h.01'],
+      ['Downloads', 'M12 4v12m0 0l-5-5m5 5l5-5M5 20h14'],
+      ['Connection', 'M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0M12 12v8'],
+      ['Speed & limits', 'M12 14l4-4M4 18a9 9 0 1 1 16 0'],
+      ['Scheduler', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
+      ['Browser integration', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.5 5.6 3.5 9s-1 6.4-3.5 9c-2.5-2.6-3.5-5.6-3.5-9s1-6.4 3.5-9z'],
+      ['Video', 'M4 6h11v12H4zM15 10l5-3v10l-5-3'],
+      ['Notifications', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4'],
+      ['Privacy & security', 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z'],
+      ['Advanced', 'M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12'],
+      ['About', 'M12 11v6m0-10h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z']
+    ].map(([label, d]) => {
+      const on = label === 'Appearance';
+      return { label, d, bg: on ? sel : 'transparent', ink: on ? c.ink : c.ink2, cur: on ? 'page' : 'false' };
+    });
+    const themes = [
+      ['dark', 'Dark', 'Obsidian', { tbg: '#07080b', tside: 'rgba(40,42,56,0.9)', tsheet: '#13141b', tline: 'rgba(255,255,255,0.14)' }],
+      ['light', 'Light', 'Porcelain', { tbg: '#dfe3ea', tside: 'rgba(255,255,255,0.75)', tsheet: '#fbfbfd', tline: 'rgba(20,28,48,0.14)' }],
+      ['system', 'Match system', 'Follows the OS', { tbg: 'linear-gradient(110deg, #07080b 50%, #dfe3ea 50%)', tside: 'rgba(120,124,140,0.55)', tsheet: 'linear-gradient(110deg, #13141b 38%, #fbfbfd 38%)', tline: 'rgba(128,134,150,0.45)' }]
+    ].map(([id, label, hint, t]) => ({ label, hint, ...t, ...card((s.themeCard ?? (this.props.theme ?? 'dark')) === id), pick: () => this.setState({ themeCard: id, theme: id === 'system' ? 'dark' : id }) }));
+    const mats = [
+      ['liquid', 'Liquid', 'Blur and rim light'],
+      ['frosted', 'Frosted', 'Lighter blur'],
+      ['solid', 'Solid', 'No blur, for older GPUs and remote desktop']
+    ].map(([id, label, hint]) => {
+      const m = material(id);
+      return { label, hint, bg: m.bg, filter: m.filter, gborder: m.border, shadow: m.shadow, ...card(glass === id), pick: set('glass', id) };
+    });
+    const swatch = 'repeating-linear-gradient(90deg, rgba(255,255,255,0.16) 0 2px, transparent 2px 13px), radial-gradient(70px 50px at 18% 30%, ' + acc + ', transparent 72%), radial-gradient(80px 56px at 82% 72%, #2fcbe6, transparent 72%), radial-gradient(56px 44px at 55% 18%, #f472b6, transparent 72%), ' + c.canvas;
+    const accents = [
+      ['#6f8dff', 'Periwinkle'], ['#2fcbe6', 'Cyan'], ['#2ed3a9', 'Teal'], ['#f2c14e', 'Amber'], ['#f472b6', 'Pink'], ['#a3a7b5', 'Graphite']
+    ].map(([hex, name]) => ({ hex, name: 'Accent: ' + name, pressed: accSel === hex ? 'true' : 'false', ring: accSel === hex ? '0 0 0 2px ' + c.raised + ', 0 0 0 4px ' + hex : 'none', pick: set('accent', hex) }));
+    const seg = (key, cur, opts) => opts.map(([id, label]) => ({
+      label, pressed: cur === id ? 'true' : 'false', pick: set(key, id),
+      bg: cur === id ? (dark ? '#2a2d3a' : '#ffffff') : 'transparent',
+      ink: cur === id ? c.ink : c.ink2,
+      shadow: cur === id ? '0 1px 3px rgba(0,0,0,0.25)' : 'none'
+    }));
+    const segs = [
+      { label: 'Density', hint: density === 'compact' ? 'Compact rows: 32 px, one line' : 'Comfortable rows: 54 px, two lines', opts: seg('density', density, [['comfortable', 'Comfortable'], ['compact', 'Compact']]) },
+      { label: 'Window style', hint: win === 'platform' ? 'Window buttons look like this OS' : 'Same glass buttons on every OS', opts: seg('win', win, [['platform', 'Platform controls'], ['unified', 'Unified']]) },
+      { label: 'Motion', hint: motion === 'full' ? 'Progress glides, dialogs ease in' : 'No easing; follows the OS setting', opts: seg('motion', motion, [['full', 'Full'], ['reduced', 'Reduced']]) }
+    ];
+    const plat = win === 'platform';
+    return {
+      c, g, acc, navs, themes, mats, swatch, accents, segs,
+      fs: fsz + 'px', fsLabel: fsz + ' px', fsPct: ((fsz - 11) / 5 * 100).toFixed(0) + '%',
+      smaller: () => this.setState({ fs: Math.max(11, fsz - 1) }),
+      larger: () => this.setState({ fs: Math.min(16, fsz + 1) }),
+      showMac: plat && os === 'macos', showWin: plat && os === 'windows', showLinux: plat && os === 'linux', showUnified: !plat
+    };
+  }
+}
+</script>
+</body>
+</html>

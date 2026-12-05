@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download progress window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6f8dff}a:hover{color:#a9bbff}
+</style>
+</helmet>
+<div style="width: 760px; height: 560px; position: relative; overflow: hidden; border-radius: 14px; font-family: Geist, 'Segoe UI Variable Text', system-ui, sans-serif; font-size: 13px; color: {{c.ink}}; background: {{c.canvas}}">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: {{c.ambient}}"></div>
+  <div style="position: absolute; inset: 0; border-radius: 14px; display: flex; flex-direction: column; background: {{g.bg}}; backdrop-filter: {{g.filter}}; -webkit-backdrop-filter: {{g.filter}}; border: 1px solid {{g.border}}; box-shadow: {{g.shadow}}">
+
+    <div style="height: 40px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 0 0 14px">
+      <sc-if value="{{isMac}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; gap: 8px; margin-right: 6px">
+          <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span>
+          <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span>
+          <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span>
+        </div>
+      </sc-if>
+      <div aria-hidden="true" style="width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(140deg, {{acc}}, #2fcbe6); display: flex; align-items: center; justify-content: center">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"></path></svg>
+      </div>
+      <span style="flex: 1; font-size: 12px; color: {{c.ink2}}">62% · Downloading</span>
+      <sc-if value="{{isWin}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; align-self: flex-start">
+          <button aria-label="Minimize" style="width: 44px; height: 32px; border: 0; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"></path></svg></button>
+          <button aria-label="Close" style="width: 44px; height: 32px; border: 0; border-top-right-radius: 13px; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"></path></svg></button>
+        </div>
+      </sc-if>
+      <sc-if value="{{isLinux}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; gap: 10px; margin-right: 12px">
+          <button aria-label="Minimize" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 7h6" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+          <button aria-label="Close" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="flex: none; display: flex; align-items: center; gap: 14px; padding: 4px 22px 12px">
+      <span aria-hidden="true" style="position: relative; width: 30px; height: 36px; flex: none">
+        <span style="position: absolute; inset: 0; background: linear-gradient(180deg, #ffffff, #dfe3ea); clip-path: polygon(0 0, 68% 0, 100% 24%, 100% 100%, 0 100%); border-radius: 2px"></span>
+        <span style="position: absolute; left: 0; right: 0; bottom: 5px; height: 12px; background: #d08a0b; color: #fff; font-size: 8px; font-weight: 700; display: flex; align-items: center; justify-content: center">ISO</span>
+      </span>
+      <div style="min-width: 0">
+        <h1 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.015em">ubuntu-24.04.1-desktop-amd64.iso</h1>
+        <div style="font-family: 'Geist Mono', monospace; font-size: 11px; color: {{c.ink3}}; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">https://releases.ubuntu.com/24.04.1/ubuntu-24.04.1-desktop-amd64.iso</div>
+      </div>
+    </div>
+
+    <div role="tablist" aria-label="Download details" style="flex: none; display: flex; gap: 4px; padding: 0 18px; border-bottom: 1px solid {{c.line}}">
+      <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="4">
+        <button role="tab" aria-selected="{{tb.sel}}" onClick="{{tb.pick}}" style="height: 34px; border: 0; padding: 0 12px; font: inherit; font-size: 12.5px; cursor: pointer; background: transparent; color: {{tb.ink}}; font-weight: {{tb.weight}}; border-bottom: 2px solid {{tb.line}}; margin-bottom: -1px">{{tb.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="flex: 1; min-height: 0; padding: 16px 22px; box-sizing: border-box">
+      <sc-if value="{{isStatus}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; align-items: flex-end; justify-content: space-between">
+            <div style="display: flex; align-items: baseline; gap: 4px">
+              <span style="font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, {{acc}}, #2fcbe6); -webkit-background-clip: text; background-clip: text; color: transparent">62.4</span>
+              <span style="font-size: 20px; font-weight: 600; color: {{c.ink2}}">%</span>
+            </div>
+            <div style="text-align: right; font-size: 12px; color: {{c.ink3}}">Receiving data · 7 of 8 connections active<br>Saving to D:\Downloads\Programs</div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+            <sc-for list="{{tiles}}" as="s" hint-placeholder-count="4">
+              <div style="padding: 10px 12px; border-radius: 10px; background: {{c.card}}; border: 1px solid {{c.line}}">
+                <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}">{{s.k}}</div>
+                <div style="font-family: 'Geist Mono', monospace; font-size: 15px; font-weight: 500; margin-top: 6px; color: {{s.col}}">{{s.v}}</div>
+                <div style="font-size: 11px; color: {{c.ink3}}; margin-top: 2px">{{s.sub}}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}; margin-bottom: 6px"><span>FILE MAP · 8 SEGMENTS</span><span>WRITTEN IN PLACE, NO MERGE STEP</span></div>
+            <div role="img" aria-label="Segment map, 62 percent written" style="display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden">
+              <sc-for list="{{segs}}" as="sg" hint-placeholder-count="8">
+                <span style="flex: 1; position: relative; background: {{c.well}}">
+                  <span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{sg.w}}; background: {{sg.col}}; opacity: 0.85"></span>
+                  <span style="position: absolute; top: 0; bottom: 0; left: {{sg.w}}; width: 2px; margin-left: -2px; background: #fff; box-shadow: 0 0 8px 1px {{sg.col}}; opacity: {{sg.head}}"></span>
+                </span>
+              </sc-for>
+            </div>
+          </div>
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}; margin-bottom: 4px"><span>TRANSFER RATE · LAST 60 SECONDS</span><span>AVG 22.8 · PEAK 26.0 MB/s</span></div>
+            <svg width="100%" height="72" viewBox="0 0 700 72" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{acc}}" stop-opacity="0.38"></stop><stop offset="1" stop-color="{{acc}}" stop-opacity="0"></stop></linearGradient></defs>
+              <path d="M0 24h700M0 48h700" stroke="{{c.line}}" stroke-width="1"></path>
+              <path d="M0 60 C40 52 70 30 110 28 S170 22 210 26 S280 14 320 18 S380 30 420 22 S490 10 530 14 S610 20 650 12 L700 16 L700 72 L0 72Z" fill="url(#pg)"></path>
+              <path d="M0 60 C40 52 70 30 110 28 S170 22 210 26 S280 14 320 18 S380 30 420 22 S490 10 530 14 S610 20 650 12 L700 16" fill="none" stroke="{{acc}}" stroke-width="2"></path>
+            </svg>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isConns}}" hint-placeholder-val="{{false}}">
+        <div role="table" aria-label="Connections">
+          <div role="row" style="display: grid; grid-template-columns: 24px 150px minmax(0,1fr) 86px 120px; gap: 12px; height: 24px; align-items: center; font-size: 11px; color: {{c.ink3}}; border-bottom: 1px solid {{c.line}}">
+            <span role="columnheader">#</span><span role="columnheader">Byte range</span><span role="columnheader">Progress</span><span role="columnheader" style="text-align: right">Speed</span><span role="columnheader">Status</span>
+          </div>
+          <sc-for list="{{segs}}" as="sg" hint-placeholder-count="8">
+            <div role="row" style="display: grid; grid-template-columns: 24px 150px minmax(0,1fr) 86px 120px; gap: 12px; height: 33px; align-items: center; border-bottom: 1px solid {{c.line}}">
+              <span role="cell" style="font-family: 'Geist Mono', monospace; font-size: 12px; color: {{c.ink3}}">{{sg.n}}</span>
+              <span role="cell" style="font-family: 'Geist Mono', monospace; font-size: 11.5px; color: {{c.ink2}}">{{sg.range}}</span>
+              <span role="cell" style="display: block; height: 8px; border-radius: 4px; background: {{c.well}}; overflow: hidden"><span style="display: block; height: 100%; width: {{sg.w}}; border-radius: 4px; background: {{sg.col}}"></span></span>
+              <span role="cell" style="text-align: right; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{c.ink}}">{{sg.speed}}</span>
+              <span role="cell" style="font-size: 12px; color: {{sg.stCol}}">{{sg.status}}</span>
+            </div>
+          </sc-for>
+          <div style="font-size: 11.5px; color: {{c.ink3}}; margin-top: 10px">A connection that finishes early takes over half of the largest piece still left. This server allows up to 8 connections.</div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isLimit}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; flex-direction: column; gap: 18px">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 10px; background: {{c.card}}; border: 1px solid {{c.line}}">
+            <div><div style="font-weight: 500">Limit this download</div><div style="font-size: 12px; color: {{c.ink3}}; margin-top: 2px">Other downloads keep their own limits. The global limit is in the status bar.</div></div>
+            <button role="switch" aria-checked="{{limitOnStr}}" aria-label="Limit this download" onClick="{{toggleLimit}}" style="width: 40px; height: 22px; border-radius: 11px; border: 0; padding: 2px; cursor: pointer; display: flex; justify-content: {{sw.justify}}; background: {{sw.bg}}"><span style="width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3)"></span></button>
+          </div>
+          <div style="opacity: {{sw.dim}}">
+            <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 12px; color: {{c.ink2}}">Maximum speed</span><span style="font-family: 'Geist Mono', monospace; font-size: 18px; font-weight: 500">{{presetLabel}}</span></div>
+            <div aria-hidden="true" style="position: relative; height: 18px; margin-top: 10px">
+              <span style="position: absolute; left: 0; right: 0; top: 6px; height: 6px; border-radius: 3px; background: {{c.well}}"></span>
+              <span style="position: absolute; left: 0; top: 6px; height: 6px; border-radius: 3px; width: {{presetW}}; background: linear-gradient(90deg, {{acc}}, #2fcbe6)"></span>
+              <span style="position: absolute; top: 0; left: {{presetW}}; margin-left: -9px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35)"></span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-family: 'Geist Mono', monospace; font-size: 11px; color: {{c.ink3}}; margin-top: 6px"><span>1 MB/s</span><span>50 MB/s</span></div>
+            <div style="display: flex; gap: 8px; margin-top: 16px">
+              <sc-for list="{{presets}}" as="p" hint-placeholder-count="5">
+                <button onClick="{{p.pick}}" style="height: 28px; padding: 0 14px; border-radius: 14px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid {{p.border}}; background: {{p.bg}}; color: {{p.ink}}">{{p.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isDone}}" hint-placeholder-val="{{false}}">
+        <div role="radiogroup" aria-label="When this download finishes" style="display: flex; flex-direction: column; gap: 6px">
+          <sc-for list="{{opts}}" as="o" hint-placeholder-count="5">
+            <button role="radio" aria-checked="{{o.sel}}" onClick="{{o.pick}}" style="display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; font: inherit; text-align: left; cursor: pointer; color: {{c.ink}}; border: 1px solid {{o.border}}; background: {{o.bg}}">
+              <span aria-hidden="true" style="width: 16px; height: 16px; flex: none; box-sizing: border-box; border-radius: 50%; border: {{o.ring}}"></span>
+              <span><span style="display: block; font-weight: 500">{{o.label}}</span><span style="display: block; font-size: 12px; color: {{c.ink3}}; margin-top: 1px">{{o.sub}}</span></span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="height: 58px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 18px 0 22px; border-top: 1px solid {{c.line}}">
+      <span style="flex: 1; font-size: 12px; color: {{c.ink3}}; display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: {{c.ok}}"></span>Resume supported · safe to pause</span>
+      <button style="height: 32px; padding: 0 14px; border-radius: 8px; font: inherit; cursor: pointer; background: transparent; color: {{c.ink2}}; border: 1px solid {{c.line2}}">Hide details</button>
+      <button style="height: 32px; padding: 0 18px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; border: 0; background: {{acc}}; color: #fff; box-shadow: 0 6px 18px -6px {{acc}}">Pause</button>
+      <button style="height: 32px; padding: 0 14px; border-radius: 8px; font: inherit; cursor: pointer; background: transparent; color: {{c.ink2}}; border: 1px solid {{c.line2}}">Cancel</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"os":{"editor":"enum","options":["windows","macos","linux"],"default":"windows"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"glass":{"editor":"enum","options":["liquid","solid"],"default":"liquid"},"accent":{"editor":"color","options":["#6f8dff","#2fcbe6","#2ed3a9","#f472b6"],"default":"#6f8dff"},"$preview":{"width":760,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const os = this.props.os ?? 'windows';
+    const dark = (this.props.theme ?? 'dark') !== 'light';
+    const solid = (this.props.glass ?? 'liquid') === 'solid';
+    let acc = this.props.accent ?? '#6f8dff';
+    if (!dark && acc === '#6f8dff') acc = '#3d6bff';
+    const tab = this.state.tab ?? 'status';
+    const limitOn = this.state.limitOn ?? true;
+    const preset = this.state.preset ?? 2;
+    const done = this.state.done ?? 0;
+    const c = dark ? {
+      canvas: '#07080b', ink: '#eef0f6', ink2: '#b3b9c7', ink3: '#8b93a5',
+      well: 'rgba(255,255,255,0.07)', card: 'rgba(255,255,255,0.045)',
+      line: 'rgba(255,255,255,0.08)', line2: 'rgba(255,255,255,0.14)',
+      ok: '#43d68a', warn: '#f4b648', bad: '#ff7272', sel: 'rgba(111,141,255,0.16)',
+      ambient: 'radial-gradient(420px 360px at 0% 0%, rgba(139,123,255,0.55), transparent 70%), radial-gradient(420px 360px at 100% 100%, rgba(46,203,230,0.40), transparent 70%), radial-gradient(360px 300px at 90% 10%, rgba(70,120,255,0.25), transparent 70%)'
+    } : {
+      canvas: '#e4e7ee', ink: '#1b2030', ink2: '#4c5568', ink3: '#5f6779',
+      well: 'rgba(20,28,48,0.08)', card: 'rgba(255,255,255,0.6)',
+      line: 'rgba(20,28,48,0.08)', line2: 'rgba(20,28,48,0.14)',
+      ok: '#0f8a4e', warn: '#a35f00', bad: '#c9262c', sel: 'rgba(61,107,255,0.10)',
+      ambient: 'radial-gradient(420px 360px at 0% 0%, rgba(122,104,245,0.45), transparent 70%), radial-gradient(420px 360px at 100% 100%, rgba(18,172,208,0.38), transparent 70%), radial-gradient(360px 300px at 90% 10%, rgba(61,107,255,0.2), transparent 70%)'
+    };
+    const g = solid
+      ? { bg: dark ? 'rgb(24,25,34)' : 'rgb(246,247,250)', filter: 'none', border: c.line2, shadow: '0 20px 50px -16px rgba(0,0,0,0.5)' }
+      : { bg: dark ? 'rgba(24,25,34,0.70)' : 'rgba(250,250,253,0.72)', filter: 'blur(36px) saturate(180%)', border: dark ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.9)', shadow: dark ? 'inset 0 1px 0 rgba(255,255,255,0.10)' : 'inset 0 1px 0 rgba(255,255,255,0.95)' };
+    const spec = dark
+      ? ['#8b7bff', '#6a8cff', '#46a8ff', '#2fcbe6', '#2ed3a9', '#7ad66a', '#f2c14e', '#ff7f8f']
+      : ['#7a68f5', '#5277f5', '#2a8ff0', '#12acd0', '#10b48d', '#4cb43c', '#e0a21c', '#f05d72'];
+    const fr = [0.92, 0.70, 0.48, 0.81, 0.64, 0.40, 0.58, 0.45];
+    const sp = ['3.4 MB/s', '3.1 MB/s', '—', '3.6 MB/s', '3.2 MB/s', '3.5 MB/s', '3.6 MB/s', '3.7 MB/s'];
+    const seg = 0.711;
+    const segs = fr.map((f, i) => {
+      const retry = i === 2;
+      return {
+        n: String(i + 1), col: spec[i], w: (f * 100).toFixed(0) + '%', head: retry ? 0 : 1,
+        range: (i * seg).toFixed(2) + ' – ' + ((i + 1) * seg).toFixed(2) + ' GB',
+        speed: sp[i], status: retry ? 'Retrying in 3s' : 'Receiving data', stCol: retry ? c.warn : c.ink2
+      };
+    });
+    const tabs = [['status', 'Status'], ['conns', 'Connections'], ['limit', 'Speed limiter'], ['done', 'On completion']].map(([id, label]) => {
+      const on = id === tab;
+      return { label, sel: on ? 'true' : 'false', ink: on ? c.ink : c.ink3, weight: on ? 600 : 400, line: on ? acc : 'transparent', pick: () => this.setState({ tab: id }) };
+    });
+    const tiles = [
+      { k: 'DOWNLOADED', v: '3.55 GB', sub: 'of 5.69 GB', col: c.ink },
+      { k: 'TRANSFER RATE', v: '24.1 MB/s', sub: '8 connections', col: c.ink },
+      { k: 'TIME LEFT', v: '1m 32s', sub: 'done at 10:52', col: c.ink },
+      { k: 'RESUME', v: 'Yes', sub: 'server sent 206', col: c.ok }
+    ];
+    const pv = [['1 MB/s', 2], ['5 MB/s', 10], ['10 MB/s', 20], ['25 MB/s', 50], ['50 MB/s', 100]];
+    const presets = pv.map(([label], i) => {
+      const on = i === preset;
+      return { label, bg: on ? c.sel : 'transparent', border: on ? acc : c.line2, ink: on ? c.ink : c.ink2, pick: () => this.setState({ preset: i }) };
+    });
+    const opts = [
+      ['Show completion dialog', 'Open, show in folder or drag the file out'],
+      ['Open the file', 'Runs with the default app for .iso files'],
+      ['Open the containing folder', 'D:\\Downloads\\Programs'],
+      ['Shut down when all downloads finish', 'A 60-second countdown lets you cancel'],
+      ['Sleep when all downloads finish', 'Downloads resume after wake']
+    ].map(([label, sub], i) => {
+      const on = i === done;
+      return { label, sub, sel: on ? 'true' : 'false', bg: on ? c.sel : c.card, border: on ? acc : c.line, ring: on ? '5px solid ' + acc : '1.5px solid ' + c.ink3, pick: () => this.setState({ done: i }) };
+    });
+    return {
+      c, g, acc, tabs, tiles, segs, presets, opts,
+      isStatus: tab === 'status', isConns: tab === 'conns', isLimit: tab === 'limit', isDone: tab === 'done',
+      isMac: os === 'macos', isWin: os === 'windows', isLinux: os === 'linux',
+      limitOnStr: limitOn ? 'true' : 'false',
+      toggleLimit: () => this.setState({ limitOn: !limitOn }),
+      sw: { bg: limitOn ? acc : c.line2, justify: limitOn ? 'flex-end' : 'flex-start', dim: limitOn ? 1 : 0.4 },
+      presetLabel: pv[preset][0], presetW: pv[preset][1] + '%'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Main window — Glass Calm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6f8dff}a:hover{color:#a9bbff}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; position: relative; overflow: hidden; border-radius: 12px; font-family: Geist, 'Segoe UI Variable Text', system-ui, sans-serif; font-size: 13px; color: {{c.ink}}; background: {{c.canvas}}">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: {{c.ambient}}"></div>
+
+  <aside style="position: absolute; left: 8px; top: 8px; bottom: 8px; width: 232px; box-sizing: border-box; border-radius: 14px; padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; background: {{g.bg}}; backdrop-filter: {{g.filter}}; -webkit-backdrop-filter: {{g.filter}}; border: 1px solid {{g.border}}; box-shadow: {{g.shadow}}">
+    <sc-if value="{{isMac}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 8px; padding: 2px 4px 10px">
+        <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span>
+        <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span>
+        <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span>
+      </div>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 2px 6px 10px">
+      <div aria-hidden="true" style="width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(140deg, {{acc}}, #2fcbe6); display: flex; align-items: center; justify-content: center">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"></path></svg>
+      </div>
+      <div style="font-weight: 600; font-size: 14px; letter-spacing: -0.01em">Download Manager</div>
+    </div>
+    <button style="height: 34px; border: 0; border-radius: 9px; background: {{acc}}; color: #fff; font: inherit; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; box-shadow: 0 6px 18px -6px {{acc}}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>New download
+    </button>
+    <button style="height: 30px; margin-top: 6px; border-radius: 8px; border: 1px solid {{c.line2}}; background: {{c.well}}; color: {{c.ink3}}; font: inherit; display: flex; align-items: center; gap: 8px; padding: 0 10px; cursor: pointer">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"></path></svg>
+      <span style="flex: 1; text-align: left">Search or paste a link</span>
+      <span style="font-family: 'Geist Mono', monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; border: 1px solid {{c.line2}}">{{kbd}}</span>
+    </button>
+
+    <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}; padding: 14px 8px 4px">LIBRARY</div>
+    <sc-for list="{{views}}" as="v" hint-placeholder-count="5">
+      <button style="height: 28px; border: 0; border-radius: 7px; font: inherit; display: flex; align-items: center; gap: 10px; padding: 0 8px; cursor: pointer; background: {{v.bg}}; color: {{v.ink}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{v.d}}"></path></svg>
+        <span style="flex: 1; text-align: left">{{v.label}}</span>
+        <span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: {{c.ink3}}">{{v.n}}</span>
+      </button>
+    </sc-for>
+
+    <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}; padding: 12px 8px 4px">CATEGORIES</div>
+    <sc-for list="{{cats}}" as="v" hint-placeholder-count="6">
+      <button style="height: 28px; border: 0; border-radius: 7px; font: inherit; display: flex; align-items: center; gap: 10px; padding: 0 8px; cursor: pointer; background: transparent; color: {{c.ink2}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{v.col}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{v.d}}"></path></svg>
+        <span style="flex: 1; text-align: left">{{v.label}}</span>
+        <span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: {{c.ink3}}">{{v.n}}</span>
+      </button>
+    </sc-for>
+
+    <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}; padding: 12px 8px 4px">QUEUES</div>
+    <button style="height: 28px; border: 0; border-radius: 7px; font: inherit; display: flex; align-items: center; gap: 10px; padding: 0 8px; background: transparent; color: {{c.ink2}}; cursor: pointer">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h9"></path></svg>
+      <span style="flex: 1; text-align: left">Main queue</span><span style="font-size: 11px; color: {{c.ok}}">running</span>
+    </button>
+    <button style="height: 28px; border: 0; border-radius: 7px; font: inherit; display: flex; align-items: center; gap: 10px; padding: 0 8px; background: transparent; color: {{c.ink2}}; cursor: pointer">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"></path></svg>
+      <span style="flex: 1; text-align: left">Tonight</span><span style="font-size: 11px; color: {{c.ink3}}">01:00</span>
+    </button>
+
+    <div style="margin-top: auto; padding: 10px; border-radius: 10px; background: {{c.card}}; border: 1px solid {{c.line}}">
+      <div style="display: flex; justify-content: space-between; font-size: 11px; color: {{c.ink3}}"><span>Downloads drive</span><span style="font-family: 'Geist Mono', monospace">312 GB free</span></div>
+      <div style="display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; background: {{c.well}}">
+        <span style="width: 22%; background: {{t.video}}"></span><span style="width: 9%; background: {{t.music}}"></span><span style="width: 6%; background: {{t.docs}}"></span><span style="width: 14%; background: {{t.zip}}"></span><span style="width: 11%; background: {{t.app}}"></span>
+      </div>
+    </div>
+  </aside>
+
+  <main style="position: absolute; left: 248px; top: 8px; right: 8px; bottom: 8px; border-radius: 12px; overflow: hidden; background: {{c.sheet}}; border: 1px solid {{c.line}}; display: flex; flex-direction: column">
+    <header style="height: 58px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 8px 0 20px">
+      <div style="min-width: 0; flex: 1">
+        <h1 style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">All downloads</h1>
+        <div style="font-size: 12px; color: {{c.ink3}}; margin-top: 2px">Saturday evening · 4.17 GB downloaded today · 14 connections</div>
+      </div>
+      <button style="height: 32px; border: 0; border-radius: 16px; padding: 0 14px 0 6px; display: flex; align-items: center; gap: 10px; font: inherit; font-size: 12px; cursor: pointer; background: {{c.island}}; color: {{c.islandInk}}; box-shadow: 0 8px 24px -10px rgba(0,0,0,0.5)">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="{{c.islandTrack}}" stroke-width="3"></circle><circle cx="12" cy="12" r="9" fill="none" stroke="{{acc}}" stroke-width="3" stroke-dasharray="35 57" stroke-linecap="round" transform="rotate(-90 12 12)"></circle></svg>
+        <span style="font-weight: 600">3 downloading</span><span style="color: {{c.islandInk2}}">all done by 10:52</span>
+      </button>
+      <div style="flex: 1; display: flex; justify-content: flex-end; gap: 2px; align-items: center">
+        <sc-for list="{{tools}}" as="b" hint-placeholder-count="5">
+          <button aria-label="{{b.label}}" title="{{b.label}}" style="width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center; cursor: pointer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{b.d}}"></path></svg>
+          </button>
+        </sc-for>
+        <sc-if value="{{isWin}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; margin-left: 10px; align-self: flex-start; margin-top: -12px">
+            <button aria-label="Minimize" style="width: 44px; height: 32px; border: 0; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"></path></svg></button>
+            <button aria-label="Maximize" style="width: 44px; height: 32px; border: 0; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor"></rect></svg></button>
+            <button aria-label="Close" style="width: 44px; height: 32px; border: 0; border-top-right-radius: 11px; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"></path></svg></button>
+          </div>
+        </sc-if>
+        <sc-if value="{{isLinux}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; gap: 10px; margin-left: 12px; margin-right: 6px">
+            <button aria-label="Minimize" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 7h6" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+            <button aria-label="Maximize" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="2" y="2" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.5"></rect></svg></button>
+            <button aria-label="Close" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+          </div>
+        </sc-if>
+      </div>
+    </header>
+
+    <section aria-label="Live speed" style="flex: none; margin: 0 16px; height: 104px; border-radius: 12px; display: flex; align-items: stretch; gap: 20px; padding: 14px 18px; box-sizing: border-box; background: {{c.raised}}; border: 1px solid {{c.line}}">
+      <div style="width: 170px">
+        <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}">TOTAL SPEED</div>
+        <div style="display: flex; align-items: baseline; gap: 6px; margin-top: 4px">
+          <span style="font-size: 36px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, {{acc}}, #2fcbe6); -webkit-background-clip: text; background-clip: text; color: transparent">48.6</span>
+          <span style="font-size: 13px; color: {{c.ink2}}">MB/s</span>
+        </div>
+        <div style="font-size: 11px; color: {{c.ink3}}">↑ 0 B/s · limit off</div>
+      </div>
+      <div style="display: flex; flex-direction: column; justify-content: space-between">
+        <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}">14 CONNECTIONS</div>
+        <div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; height: 48px">
+          <sc-for list="{{bars}}" as="b" hint-placeholder-count="14">
+            <span style="width: 6px; border-radius: 2px; height: {{b.h}}; background: linear-gradient(180deg, #2fcbe6, {{acc}})"></span>
+          </sc-for>
+        </div>
+      </div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between">
+        <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}"><span>LAST 60 SECONDS</span><span>PEAK 52.3 MB/s</span></div>
+        <svg width="100%" height="56" viewBox="0 0 420 56" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="wv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{acc}}" stop-opacity="0.35"></stop><stop offset="1" stop-color="{{acc}}" stop-opacity="0"></stop></linearGradient></defs>
+          <path d="M0 44 C30 40 50 28 80 31 S130 18 160 23 S210 12 240 16 S290 27 320 20 S370 7 420 9 L420 56 L0 56Z" fill="url(#wv)"></path>
+          <path d="M0 44 C30 40 50 28 80 31 S130 18 160 23 S210 12 240 16 S290 27 320 20 S370 7 420 9" fill="none" stroke="{{acc}}" stroke-width="2"></path>
+        </svg>
+      </div>
+    </section>
+
+    <nav aria-label="Filter" style="flex: none; display: flex; align-items: center; gap: 6px; padding: 14px 16px 8px">
+      <sc-for list="{{chips}}" as="ch" hint-placeholder-count="5">
+        <button style="height: 26px; border-radius: 13px; padding: 0 12px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid {{ch.border}}; background: {{ch.bg}}; color: {{ch.ink}}">{{ch.label}}</button>
+      </sc-for>
+      <span style="flex: 1"></span>
+      <span style="font-size: 12px; color: {{c.ink3}}">Sort: Added ↓</span>
+    </nav>
+
+    <div role="table" aria-label="Downloads" style="flex: 1; min-height: 0; position: relative">
+      <div role="row" style="display: grid; grid-template-columns: 30px minmax(0,1fr) 84px 200px 90px 74px 96px; gap: 12px; align-items: center; height: 30px; padding: 0 16px; font-size: 11px; color: {{c.ink3}}; border-bottom: 1px solid {{c.line}}">
+        <span role="columnheader"></span><span role="columnheader">Name</span><span role="columnheader" style="text-align: right">Size</span><span role="columnheader">Progress</span><span role="columnheader" style="text-align: right">Speed</span><span role="columnheader" style="text-align: right">Time left</span><span role="columnheader" style="text-align: right">Added</span>
+      </div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+        <div role="row" style="position: relative; display: grid; grid-template-columns: 30px minmax(0,1fr) 84px 200px 90px 74px 96px; gap: 12px; align-items: center; height: 54px; padding: 0 16px; border-bottom: 1px solid {{c.line}}; background: {{r.rowBg}}">
+          <span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{r.fillW}}; background: {{r.fill}}"></span>
+          <span role="cell" style="position: relative; width: 24px; height: 30px">
+            <span style="position: absolute; inset: 0; background: linear-gradient(180deg, #ffffff, #dfe3ea); clip-path: polygon(0 0, 68% 0, 100% 24%, 100% 100%, 0 100%); border-radius: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.25)"></span>
+            <span style="position: absolute; left: 0; right: 0; bottom: 4px; height: 10px; background: {{r.typeCol}}; color: #fff; font-size: 6.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; letter-spacing: 0.02em">{{r.ext}}</span>
+          </span>
+          <span role="cell" style="position: relative; min-width: 0">
+            <span style="display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: {{r.nameInk}}">{{r.name}}</span>
+            <span style="display: block; font-size: 11.5px; color: {{c.ink3}}; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</span>
+          </span>
+          <span role="cell" style="position: relative; text-align: right; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{c.ink2}}">{{r.size}}</span>
+          <span role="cell" style="position: relative">
+            <span style="display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 5px"><span style="color: {{r.stCol}}; font-weight: 500">{{r.stLabel}}</span><span style="font-family: 'Geist Mono', monospace; color: {{c.ink3}}">{{r.pctLabel}}</span></span>
+            <span style="display: block; height: 4px; border-radius: 2px; background: {{c.well}}; overflow: hidden"><span style="display: block; height: 100%; border-radius: 2px; width: {{r.pctW}}; background: {{r.barCol}}"></span></span>
+          </span>
+          <span role="cell" style="position: relative; text-align: right; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{r.speedInk}}">{{r.speed}}</span>
+          <span role="cell" style="position: relative; text-align: right; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{c.ink2}}">{{r.eta}}</span>
+          <span role="cell" style="position: relative; text-align: right; font-size: 12px; color: {{c.ink3}}">{{r.added}}</span>
+        </div>
+      </sc-for>
+
+      <footer style="position: absolute; left: 0; right: 0; bottom: 0; height: 32px; display: flex; align-items: center; gap: 18px; padding: 0 16px; font-size: 11.5px; color: {{c.ink2}}; background: {{g.bg}}; backdrop-filter: {{g.filter}}; -webkit-backdrop-filter: {{g.filter}}; border-top: 1px solid {{g.border}}">
+        <span style="font-family: 'Geist Mono', monospace">↓ 48.6 MB/s</span>
+        <span>Speed limit: Off</span>
+        <span>Main queue · 3 of 5</span>
+        <span style="flex: 1"></span>
+        <span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: {{c.ok}}"></span>Browser connected · Chrome, Firefox</span>
+        <span style="color: {{c.ink3}}">{{kbd}} commands</span>
+      </footer>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"os":{"editor":"enum","options":["windows","macos","linux"],"default":"windows"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"glass":{"editor":"enum","options":["liquid","solid"],"default":"liquid"},"accent":{"editor":"color","options":["#6f8dff","#2fcbe6","#2ed3a9","#f472b6"],"default":"#6f8dff"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const os = this.props.os ?? 'windows';
+    const dark = (this.props.theme ?? 'dark') !== 'light';
+    const solid = (this.props.glass ?? 'liquid') === 'solid';
+    let acc = this.props.accent ?? '#6f8dff';
+    if (!dark && acc === '#6f8dff') acc = '#3d6bff';
+    const c = dark ? {
+      canvas: '#07080b', ink: '#eef0f6', ink2: '#b3b9c7', ink3: '#8b93a5',
+      sheet: '#0d0e13', raised: '#13141b', well: '#1c1e27', card: 'rgba(255,255,255,0.04)',
+      line: 'rgba(255,255,255,0.07)', line2: 'rgba(255,255,255,0.12)',
+      ok: '#43d68a', warn: '#f4b648', bad: '#ff7272',
+      island: '#f1f3f8', islandInk: '#0e1118', islandInk2: '#59627a', islandTrack: '#d5d9e3',
+      ambient: 'radial-gradient(520px 420px at 6% 12%, rgba(139,123,255,0.42), transparent 70%), radial-gradient(460px 380px at 12% 88%, rgba(46,203,230,0.30), transparent 70%), radial-gradient(700px 500px at 92% -10%, rgba(70,120,255,0.16), transparent 70%)'
+    } : {
+      canvas: '#e4e7ee', ink: '#1b2030', ink2: '#4c5568', ink3: '#5f6779',
+      sheet: '#fbfbfd', raised: '#f3f5f9', well: '#e6e9f0', card: 'rgba(255,255,255,0.55)',
+      line: 'rgba(20,28,48,0.08)', line2: 'rgba(20,28,48,0.13)',
+      ok: '#0f8a4e', warn: '#a35f00', bad: '#c9262c',
+      island: '#1b2030', islandInk: '#f3f5fa', islandInk2: '#a9b1c4', islandTrack: '#3a4256',
+      ambient: 'radial-gradient(520px 420px at 6% 12%, rgba(122,104,245,0.38), transparent 70%), radial-gradient(460px 380px at 12% 88%, rgba(18,172,208,0.30), transparent 70%), radial-gradient(700px 500px at 92% -10%, rgba(61,107,255,0.14), transparent 70%)'
+    };
+    const g = solid
+      ? { bg: dark ? 'rgb(23,24,32)' : 'rgb(240,242,247)', filter: 'none', border: c.line2, shadow: '0 12px 32px -12px rgba(0,0,0,0.45)' }
+      : { bg: dark ? 'rgba(22,23,31,0.52)' : 'rgba(250,251,253,0.55)', filter: 'blur(28px) saturate(170%)', border: dark ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.85)', shadow: dark ? 'inset 0 1px 0 rgba(255,255,255,0.08), 0 16px 48px -12px rgba(0,0,0,0.6)' : 'inset 0 1px 0 rgba(255,255,255,0.9), 0 16px 40px -14px rgba(20,28,48,0.28)' };
+    const t = dark
+      ? { video: '#bba2ff', music: '#f472b6', docs: '#60a5fa', zip: '#fbbf24', app: '#34d399', other: '#8b93a5' }
+      : { video: '#6b3fe0', music: '#db2777', docs: '#2563eb', zip: '#a06b00', app: '#059669', other: '#5f6779' };
+    const tc = { video: '#7c5cff', music: '#e0458f', docs: '#2f74e8', zip: '#d08a0b', app: '#16a374', other: '#6b7385' };
+    const sel = dark ? 'rgba(111,141,255,0.16)' : 'rgba(61,107,255,0.10)';
+    const views = [
+      ['All downloads', '24', 'M4 6h16M4 12h16M4 18h16', true],
+      ['Downloading', '3', 'M12 4v12m0 0l-5-5m5 5l5-5M5 20h14'],
+      ['Queued', '4', 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
+      ['Completed', '15', 'M8 12.5l2.5 2.5L16 9.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
+      ['Failed', '1', 'M12 8v5m0 3h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z']
+    ].map(([label, n, d, on]) => ({ label, n, d, bg: on ? sel : 'transparent', ink: on ? c.ink : c.ink2 }));
+    const cats = [
+      ['Video', '6', 'M4 6h11v12H4zM15 10l5-3v10l-5-3', t.video],
+      ['Music', '3', 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', t.music],
+      ['Documents', '5', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6', t.docs],
+      ['Compressed', '4', 'M5 8h14v12H5zM3 4h18v4H3zM10 12h4', t.zip],
+      ['Programs', '4', 'M4 5h16v14H4zM4 9h16M8 13l2 2-2 2M12 17h4', t.app],
+      ['Other', '2', 'M6 3h8l4 4v14H6z', t.other]
+    ].map(([label, n, d, col]) => ({ label, n, d, col }));
+    const tools = [
+      ['Resume', 'M7 5l12 7-12 7z'], ['Pause', 'M8 5v14M16 5v14'], ['Delete', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'],
+      ['Scheduler', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'], ['Settings', 'M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6']
+    ].map(([label, d]) => ({ label, d }));
+    const bars = [62, 80, 54, 92, 70, 86, 44, 76, 96, 58, 66, 88, 50, 72].map((h) => ({ h: (h * 0.48).toFixed(0) + 'px' }));
+    const chips = ['All 24', 'Active 3', 'Queued 4', 'Completed 15', 'Failed 1'].map((label, i) => ({
+      label, bg: i === 0 ? sel : 'transparent', border: i === 0 ? 'transparent' : c.line2, ink: i === 0 ? c.ink : c.ink2
+    }));
+    const st = {
+      down: { label: 'Downloading', col: acc, bar: 'linear-gradient(90deg,' + acc + ',#2fcbe6)' },
+      paused: { label: 'Paused', col: c.warn, bar: c.warn },
+      queued: { label: 'Queued · after current', col: c.ink3, bar: c.line2 },
+      done: { label: 'Completed', col: c.ok, bar: dark ? 'rgba(67,214,138,0.45)' : 'rgba(15,138,78,0.45)' },
+      failed: { label: 'Failed · connection reset', col: c.bad, bar: c.bad }
+    };
+    const rows = [
+      ['ubuntu-24.04.1-desktop-amd64.iso', 'ISO', 'zip', 'releases.ubuntu.com · 8 connections', '5.69 GB', 62, 'down', '24.1 MB/s', '1m 32s', 'Today 10:39'],
+      ['lecture-07-distributed-systems-1080p.mp4', 'MP4', 'video', 'media.university.edu · video · 6 connections', '1.24 GB', 38, 'down', '16.3 MB/s', '47s', 'Today 10:41'],
+      ['toolkit-installer-4.3-x64.msi', 'MSI', 'app', 'cdn.vendor.io · 4 connections', '412 MB', 81, 'down', '8.2 MB/s', '9s', 'Today 10:42'],
+      ['product-photos-2026.zip', 'ZIP', 'zip', 'files.team-drive.net · resumable', '2.10 GB', 44, 'paused', '—', '—', 'Today 09:15'],
+      ['podcast-ep142-final.mp3', 'MP3', 'music', 'feeds.podcast.fm', '86.0 MB', 0, 'queued', '—', '—', 'Today 10:44'],
+      ['dataset-images-part2.tar.gz', 'GZ', 'zip', 'data.lab.org · will retry in 30s', '18.2 GB', 23, 'failed', '—', '—', 'Today 08:02'],
+      ['annual-report-2026.pdf', 'PDF', 'docs', 'docs.company.com', '12.4 MB', 100, 'done', '', '', 'Today 10:12'],
+      ['node-v22.11.0-x64.msi', 'MSI', 'app', 'nodejs.org', '28.4 MB', 100, 'done', '', '', 'Yesterday']
+    ].map(([name, ext, type, sub, size, pct, s, speed, eta, added]) => {
+      const S = st[s];
+      const active = s === 'down';
+      return {
+        name, ext, sub, size, speed, eta, added,
+        typeCol: tc[type],
+        stLabel: S.label, stCol: S.col, barCol: S.bar,
+        pctW: pct + '%', pctLabel: s === 'done' ? '' : pct + '%',
+        fillW: active ? pct + '%' : '0%',
+        fill: active ? (dark ? 'linear-gradient(90deg, rgba(111,141,255,0.02), rgba(111,141,255,0.09))' : 'linear-gradient(90deg, rgba(61,107,255,0.01), rgba(61,107,255,0.06))') : 'transparent',
+        rowBg: 'transparent',
+        nameInk: s === 'done' ? c.ink2 : c.ink,
+        speedInk: active ? c.ink : c.ink3
+      };
+    });
+    return {
+      c, g, t, acc, views, cats, tools, bars, chips, rows,
+      isMac: os === 'macos', isWin: os === 'windows', isLinux: os === 'linux',
+      kbd: os === 'macos' ? '⌘K' : 'Ctrl K'
+    };
+  }
+}
+</script>
+</body>
+</html>

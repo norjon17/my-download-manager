@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download video — detect, download, MP3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6f8dff}a:hover{color:#a9bbff}
+</style>
+</helmet>
+<div style="width: 1040px; height: 660px; position: relative; overflow: hidden; border-radius: 14px; font-family: Geist, 'Segoe UI Variable Text', system-ui, sans-serif; font-size: 13px; color: {{c.ink}}; background: {{c.canvas}}">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: {{c.ambient}}"></div>
+  <div style="position: absolute; inset: 0; border-radius: 14px; display: flex; flex-direction: column; background: {{g.bg}}; backdrop-filter: {{g.filter}}; -webkit-backdrop-filter: {{g.filter}}; border: 1px solid {{g.border}}; box-shadow: {{g.shadow}}">
+
+    <header style="height: 56px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 0 0 18px">
+      <sc-if value="{{isMac}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; gap: 8px; margin-right: 6px">
+          <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span>
+          <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span>
+          <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span>
+        </div>
+      </sc-if>
+      <div aria-hidden="true" style="width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(140deg, {{acc}}, #2fcbe6); display: flex; align-items: center; justify-content: center">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3"></path></svg>
+      </div>
+      <div style="flex: 1; min-width: 0">
+        <h1 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.015em">Download video</h1>
+        <div style="font-size: 12px; color: {{c.ink3}}; margin-top: 1px">Detected on media.university.edu · via browser extension</div>
+      </div>
+      <sc-if value="{{isWin}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; align-self: flex-start">
+          <button aria-label="Minimize" style="width: 44px; height: 32px; border: 0; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"></path></svg></button>
+          <button aria-label="Close" style="width: 44px; height: 32px; border: 0; border-top-right-radius: 13px; background: transparent; color: {{c.ink2}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"></path></svg></button>
+        </div>
+      </sc-if>
+      <sc-if value="{{isLinux}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; gap: 10px; margin-right: 16px">
+          <button aria-label="Minimize" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 7h6" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+          <button aria-label="Close" style="width: 24px; height: 24px; border: 0; border-radius: 50%; background: {{c.line2}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+        </div>
+      </sc-if>
+    </header>
+
+    <div style="flex: 1; min-height: 0; display: flex; gap: 16px; padding: 0 16px">
+      <section aria-label="Detected media" style="width: 380px; flex: none; display: flex; flex-direction: column; gap: 10px">
+        <div style="position: relative; width: 380px; height: 214px; border-radius: 12px; overflow: hidden; background: radial-gradient(400px 220px at 30% 20%, #23304f, #0b0d14 70%); border: 1px solid {{c.line2}}">
+          <div aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5l12 7-12 7z"></path></svg>
+          </div>
+          <span style="position: absolute; right: 10px; bottom: 10px; font-family: 'Geist Mono', monospace; font-size: 11px; color: #fff; background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 5px">48:12</span>
+          <span style="position: absolute; left: 10px; top: 10px; font-size: 11px; font-weight: 600; color: #fff; background: {{acc}}; padding: 2px 8px; border-radius: 10px">1080p available</span>
+        </div>
+        <div style="font-size: 14px; font-weight: 600; letter-spacing: -0.01em">Lecture 07 — Distributed systems</div>
+
+        <div style="border-radius: 12px; background: {{c.sheet}}; border: 1px solid {{c.line}}; overflow: hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}; border-bottom: 1px solid {{c.line}}"><span>DETECTED ON THIS PAGE</span><span>{{detCount}} selected</span></div>
+          <sc-for list="{{det}}" as="d" hint-placeholder-count="4">
+            <label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-bottom: 1px solid {{c.line}}; cursor: pointer">
+              <input type="checkbox" checked="{{d.on}}" onChange="{{d.toggle}}" style="width: 15px; height: 15px; margin: 0; accent-color: {{acc}}">
+              <span style="width: 38px; text-align: center; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 0; border-radius: 4px; color: #fff; background: {{d.col}}">{{d.badge}}</span>
+              <span style="flex: 1; min-width: 0">
+                <span style="display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.name}}</span>
+                <span style="display: block; font-size: 11px; color: {{c.ink3}}">{{d.sub}}</span>
+              </span>
+            </label>
+          </sc-for>
+        </div>
+        <div style="font-size: 11.5px; line-height: 1.45; color: {{c.ink3}}">Also detects: HTML5 video/audio, HLS (.m3u8), DASH (.mpd), 1,800+ sites via yt-dlp</div>
+      </section>
+
+      <section aria-label="Options" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <div role="tablist" aria-label="Mode" style="display: flex; padding: 3px; gap: 3px; border-radius: 10px; background: {{c.well}}; border: 1px solid {{c.line}}">
+          <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+            <button role="tab" aria-selected="{{m.on}}" onClick="{{m.pick}}" style="flex: 1; height: 30px; border: 0; border-radius: 8px; font: inherit; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; background: {{m.bg}}; color: {{m.ink}}; box-shadow: {{m.shadow}}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{m.d}}"></path></svg>{{m.label}}
+            </button>
+          </sc-for>
+        </div>
+
+        <sc-if value="{{isVideo}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: {{c.ink3}}">QUALITY</div>
+            <div style="display: flex; flex-direction: column; border-radius: 12px; background: {{c.sheet}}; border: 1px solid {{c.line}}; overflow: hidden">
+              <sc-for list="{{quals}}" as="q" hint-placeholder-count="5">
+                <button onClick="{{q.pick}}" aria-pressed="{{q.on}}" style="height: 42px; border: 0; border-bottom: 1px solid {{c.line}}; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 0 14px; text-align: left; background: {{q.bg}}; color: {{c.ink}}">
+                  <span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: {{q.ring}}"></span>
+                  <span style="width: 110px; font-weight: 600">{{q.label}}</span>
+                  <span style="font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 10px; border: 1px solid {{c.line2}}; color: {{c.ink2}}">{{q.codec}}</span>
+                  <span style="font-size: 11.5px; color: {{c.ink3}}">{{q.fps}}</span>
+                  <span style="flex: 1"></span>
+                  <span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: {{c.ink2}}">{{q.size}}</span>
+                </button>
+              </sc-for>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span style="font-size: 12px; color: {{c.ink2}}; width: 74px">Container</span>
+              <sc-for list="{{conts}}" as="k" hint-placeholder-count="3">
+                <button onClick="{{k.pick}}" aria-pressed="{{k.on}}" style="height: 28px; min-width: 62px; border-radius: 14px; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid {{k.border}}; background: {{k.bg}}; color: {{k.ink}}">{{k.label}}</button>
+              </sc-for>
+            </div>
+            <div style="display: flex; gap: 22px">
+              <sc-for list="{{vopts}}" as="o" hint-placeholder-count="2">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: {{c.ink2}}; cursor: pointer"><input type="checkbox" checked="{{o.on}}" onChange="{{o.toggle}}" style="margin: 0; width: 15px; height: 15px; accent-color: {{acc}}">{{o.label}}</label>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isAudio}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span style="font-size: 12px; color: {{c.ink2}}; width: 74px">Format</span>
+              <sc-for list="{{fmts}}" as="k" hint-placeholder-count="4">
+                <button onClick="{{k.pick}}" aria-pressed="{{k.on}}" style="height: 28px; min-width: 62px; border-radius: 14px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid {{k.border}}; background: {{k.bg}}; color: {{k.ink}}">{{k.label}}</button>
+              </sc-for>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span style="font-size: 12px; color: {{c.ink2}}; width: 74px">Bitrate</span>
+              <div style="display: flex; padding: 3px; gap: 3px; border-radius: 10px; background: {{c.well}}; border: 1px solid {{c.line}}">
+                <sc-for list="{{brs}}" as="b" hint-placeholder-count="4">
+                  <button onClick="{{b.pick}}" aria-pressed="{{b.on}}" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; font: inherit; font-size: 12px; cursor: pointer; font-family: 'Geist Mono', monospace; background: {{b.bg}}; color: {{b.ink}}; box-shadow: {{b.shadow}}">{{b.label}}</button>
+                </sc-for>
+              </div>
+              <span style="font-size: 12px; color: {{c.ink2}}">kbps</span>
+            </div>
+            <div style="padding: 14px 16px; border-radius: 12px; background: {{c.sheet}}; border: 1px solid {{c.line}}; display: flex; align-items: center; gap: 14px">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="{{t.music}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"></path></svg>
+              <div style="flex: 1">
+                <div style="font-weight: 600">Lecture 07 — Distributed systems.{{fmtExt}}</div>
+                <div style="font-size: 12px; color: {{c.ink3}}; margin-top: 2px">48:12 · {{fmtLabel}} · {{brLabel}} kbps</div>
+              </div>
+              <div style="font-family: 'Geist Mono', monospace; font-size: 13px; color: {{c.ink}}">{{estimate}}</div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 9px">
+              <sc-for list="{{aopts}}" as="o" hint-placeholder-count="3">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: {{c.ink2}}; cursor: pointer"><input type="checkbox" checked="{{o.on}}" onChange="{{o.toggle}}" style="margin: 0; width: 15px; height: 15px; accent-color: {{acc}}">{{o.label}}</label>
+              </sc-for>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.45; color: {{c.ink2}}; background: {{c.card}}; border: 1px solid {{c.line}}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 8v.01M11 12h1v5h1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"></path></svg>
+              <span>Converted locally with ffmpeg — the video is not kept unless you choose to.</span>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isConvert}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <button style="height: 120px; border-radius: 12px; border: 1.5px dashed {{c.line2}}; background: {{c.card}}; color: {{c.ink2}}; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{acc}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0l-4 4m4-4l4 4M5 15v4h14v-4"></path></svg>
+              <span style="font-weight: 500; color: {{c.ink}}">Drop a video or audio file, or pick from your downloads</span>
+              <span style="font-size: 11.5px; color: {{c.ink3}}">MP4, MKV, WebM, MOV, M4A, WAV, FLAC</span>
+            </button>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: {{c.sheet}}; border: 1px solid {{c.line}}">
+              <span aria-hidden="true" style="position: relative; width: 24px; height: 30px; flex: none">
+                <span style="position: absolute; inset: 0; background: linear-gradient(180deg, #ffffff, #dfe3ea); clip-path: polygon(0 0, 68% 0, 100% 24%, 100% 100%, 0 100%); border-radius: 2px"></span>
+                <span style="position: absolute; left: 0; right: 0; bottom: 4px; height: 10px; background: #7c5cff; color: #fff; font-size: 6.5px; font-weight: 700; display: flex; align-items: center; justify-content: center">MP4</span>
+              </span>
+              <div style="flex: 1; min-width: 0">
+                <div style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">lecture-07-distributed-systems-1080p.mp4</div>
+                <div style="font-size: 11.5px; color: {{c.ink3}}">1.24 GB · 48:12 · from Downloads › Video</div>
+              </div>
+              <button aria-label="Remove file" style="width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: {{c.ink3}}; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span style="font-size: 12px; color: {{c.ink2}}; width: 74px">Convert to</span>
+              <span style="height: 28px; display: flex; align-items: center; padding: 0 12px; border-radius: 14px; font-size: 12px; font-weight: 600; background: {{sel}}; color: {{c.ink}}">MP3 · 320 kbps</span>
+              <span style="font-size: 12px; color: {{c.ink3}}">≈ 110 MB</span>
+            </div>
+            <div style="padding: 12px 14px; border-radius: 12px; background: {{c.sheet}}; border: 1px solid {{c.line}}">
+              <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 7px"><span style="color: {{acc}}; font-weight: 500">Converting…</span><span style="font-family: 'Geist Mono', monospace; color: {{c.ink3}}">42% · 0:58 left</span></div>
+              <div style="height: 4px; border-radius: 2px; background: {{c.well}}; overflow: hidden"><div style="width: 42%; height: 100%; border-radius: 2px; background: linear-gradient(90deg, {{acc}}, #2fcbe6)"></div></div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showSave}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: auto; margin-bottom: 8px">
+            <label for="saveto" style="font-size: 12px; color: {{c.ink2}}">Save to</label>
+            <div style="display: flex; gap: 8px">
+              <input id="saveto" type="text" value="{{savePath}}" onChange="{{noop}}" style="flex: 1; height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid {{c.line2}}; background: {{c.well}}; color: {{c.ink}}; font-family: 'Geist Mono', monospace; font-size: 12px">
+              <button style="height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid {{c.line2}}; background: transparent; color: {{c.ink}}; font: inherit; cursor: pointer">Browse…</button>
+            </div>
+          </div>
+        </sc-if>
+      </section>
+    </div>
+
+    <footer style="height: 60px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid {{c.line}}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{c.ink3}}" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h8M17 15l4 3-4 3z"></path></svg>
+      <span style="font-size: 12.5px; color: {{c.ink2}}">Playlist detected: 12 videos —</span>
+      <button style="border: 0; background: transparent; padding: 0; font: inherit; font-size: 12.5px; font-weight: 500; color: {{acc}}; cursor: pointer">Select…</button>
+      <span style="flex: 1"></span>
+      <button style="height: 34px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; color: {{c.ink2}}; font: inherit; cursor: pointer">Cancel</button>
+      <button style="height: 34px; padding: 0 16px; border-radius: 9px; border: 1px solid {{c.line2}}; background: {{c.card}}; color: {{c.ink}}; font: inherit; font-weight: 500; cursor: pointer">Add to queue</button>
+      <button style="height: 34px; padding: 0 18px; border: 0; border-radius: 9px; background: {{acc}}; color: #fff; font: inherit; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 18px -6px {{acc}}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"></path></svg>{{primary}}
+      </button>
+    </footer>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"os":{"editor":"enum","options":["windows","macos","linux"],"default":"windows"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"glass":{"editor":"enum","options":["liquid","solid"],"default":"liquid"},"accent":{"editor":"color","options":["#6f8dff","#2fcbe6","#2ed3a9","#f472b6"],"default":"#6f8dff"},"$preview":{"width":1040,"height":660}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'video', q: 2, cont: 'MP4', fmt: 'MP3', br: 192, det: [true, false, false, true], opt: { subs: true, thumb: true, cover: true, tags: true, norm: false } };
+  }
+  renderVals() {
+    const s = this.state;
+    const os = this.props.os ?? 'windows';
+    const dark = (this.props.theme ?? 'dark') !== 'light';
+    const solid = (this.props.glass ?? 'liquid') === 'solid';
+    let acc = this.props.accent ?? '#6f8dff';
+    if (!dark && acc === '#6f8dff') acc = '#3d6bff';
+    const c = dark ? {
+      canvas: '#07080b', ink: '#eef0f6', ink2: '#b3b9c7', ink3: '#8b93a5',
+      sheet: '#0d0e13', raised: '#13141b', well: '#1c1e27', card: 'rgba(255,255,255,0.04)',
+      line: 'rgba(255,255,255,0.07)', line2: 'rgba(255,255,255,0.12)',
+      ok: '#43d68a', warn: '#f4b648', bad: '#ff7272',
+      ambient: 'radial-gradient(520px 420px at 6% 12%, rgba(139,123,255,0.42), transparent 70%), radial-gradient(460px 380px at 12% 88%, rgba(46,203,230,0.30), transparent 70%), radial-gradient(700px 500px at 92% -10%, rgba(70,120,255,0.16), transparent 70%)'
+    } : {
+      canvas: '#e4e7ee', ink: '#1b2030', ink2: '#4c5568', ink3: '#5f6779',
+      sheet: '#fbfbfd', raised: '#f3f5f9', well: '#e6e9f0', card: 'rgba(255,255,255,0.55)',
+      line: 'rgba(20,28,48,0.08)', line2: 'rgba(20,28,48,0.13)',
+      ok: '#0f8a4e', warn: '#a35f00', bad: '#c9262c',
+      ambient: 'radial-gradient(520px 420px at 6% 12%, rgba(122,104,245,0.38), transparent 70%), radial-gradient(460px 380px at 12% 88%, rgba(18,172,208,0.30), transparent 70%), radial-gradient(700px 500px at 92% -10%, rgba(61,107,255,0.14), transparent 70%)'
+    };
+    const g = solid
+      ? { bg: dark ? 'rgb(26,27,36)' : 'rgb(242,244,248)', filter: 'none', border: c.line2, shadow: '0 12px 32px -12px rgba(0,0,0,0.45)' }
+      : { bg: dark ? 'rgba(24,25,34,0.74)' : 'rgba(250,250,253,0.76)', filter: 'blur(28px) saturate(170%)', border: dark ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.85)', shadow: dark ? 'inset 0 1px 0 rgba(255,255,255,0.08), 0 16px 48px -12px rgba(0,0,0,0.6)' : 'inset 0 1px 0 rgba(255,255,255,0.9), 0 16px 40px -14px rgba(20,28,48,0.28)' };
+    const t = dark
+      ? { video: '#bba2ff', music: '#f472b6', docs: '#60a5fa', zip: '#fbbf24', app: '#34d399', other: '#8b93a5' }
+      : { video: '#6b3fe0', music: '#db2777', docs: '#2563eb', zip: '#a06b00', app: '#059669', other: '#5f6779' };
+    const tc = { video: '#7c5cff', music: '#e0458f', docs: '#2f74e8', zip: '#d08a0b', app: '#16a374', other: '#6b7385' };
+    const sel = dark ? 'rgba(111,141,255,0.16)' : 'rgba(61,107,255,0.10)';
+    const set = (patch) => () => this.setState(patch);
+    const togOpt = (k) => () => this.setState({ opt: { ...s.opt, [k]: !s.opt[k] } });
+    const chip = (on) => ({ bg: on ? sel : 'transparent', border: on ? acc : c.line2, ink: on ? c.ink : c.ink2 });
+    const seg = (on) => ({ bg: on ? c.sheet : 'transparent', ink: on ? c.ink : c.ink2, shadow: on ? '0 1px 3px rgba(0,0,0,0.25)' : 'none' });
+
+    const det = [
+      ['HLS', tc.video, 'Lecture 07 — main video', '1080p · HLS stream · 48:12'],
+      ['MP4', tc.video, 'Intro clip (embedded)', '720p · 2:04 · 38 MB'],
+      ['M4A', tc.music, 'Podcast audio stream', 'Audio only · 48:12 · 128 kbps'],
+      ['VTT', tc.docs, 'Subtitles — English', 'Text track · 64 KB']
+    ].map(([badge, col, name, sub], i) => ({
+      badge, col, name, sub, on: s.det[i],
+      toggle: () => this.setState({ det: s.det.map((v, j) => (j === i ? !v : v)) })
+    }));
+    const modes = [
+      ['video', 'Video', 'M4 6h11v12H4zM15 10l5-3v10l-5-3'],
+      ['audio', 'Audio only (MP3)', 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'],
+      ['convert', 'Convert file', 'M4 7h13l-3-3M20 17H7l3 3']
+    ].map(([id, label, d]) => ({ label, d, on: s.mode === id, pick: set({ mode: id }), ...seg(s.mode === id) }));
+    const qdata = [
+      ['2160p 4K', 'AV1', '60 fps · HDR', '2.9 GB'], ['1440p', 'VP9', '60 fps', '1.6 GB'],
+      ['1080p', 'H.264', '30 fps', '1.24 GB'], ['720p', 'H.264', '30 fps', '640 MB'], ['480p', 'H.264', '30 fps', '310 MB']
+    ];
+    const quals = qdata.map(([label, codec, fps, size], i) => ({
+      label, codec, fps, size, on: s.q === i, pick: set({ q: i }),
+      bg: s.q === i ? sel : 'transparent', ring: s.q === i ? '4px solid ' + acc : '1.5px solid ' + c.line2
+    }));
+    const conts = ['MP4', 'MKV', 'WebM'].map((label) => ({ label, on: s.cont === label, pick: set({ cont: label }), ...chip(s.cont === label) }));
+    const fmts = ['MP3', 'M4A', 'OPUS', 'WAV'].map((label) => ({ label, on: s.fmt === label, pick: set({ fmt: label }), ...chip(s.fmt === label) }));
+    const lossless = s.fmt === 'WAV';
+    const brs = [128, 192, 256, 320].map((b) => ({ label: String(b), on: s.br === b, pick: set({ br: b }), ...seg(s.br === b) }));
+    const mb = lossless ? 487 : Math.round((2892 * s.br * 1000) / 8 / 1048576);
+    const vopts = [['subs', 'Download subtitles (English)'], ['thumb', 'Embed thumbnail & chapters']].map(([k, label]) => ({ label, on: s.opt[k], toggle: togOpt(k) }));
+    const aopts = [['cover', 'Embed cover art'], ['tags', 'Write title/artist tags'], ['norm', 'Normalize loudness']].map(([k, label]) => ({ label, on: s.opt[k], toggle: togOpt(k) }));
+    const qShort = qdata[s.q][0].split(' ')[0];
+    const primary = s.mode === 'video' ? 'Download ' + qShort + ' ' + s.cont : s.mode === 'audio' ? 'Download as ' + s.fmt : 'Convert to MP3';
+    const savePath = s.mode === 'video' ? 'C:\\Users\\You\\Downloads\\Video' : 'C:\\Users\\You\\Downloads\\Music';
+    return {
+      c, g, t, tc, acc, sel, det, modes, quals, conts, fmts, brs, vopts, aopts, primary,
+      detCount: s.det.filter(Boolean).length,
+      isVideo: s.mode === 'video', isAudio: s.mode === 'audio', isConvert: s.mode === 'convert', showSave: s.mode !== 'convert',
+      fmtExt: s.fmt.toLowerCase(), fmtLabel: s.fmt, brLabel: lossless ? '1411' : String(s.br),
+      estimate: '≈ ' + mb + ' MB',
+      savePath: os === 'macos' ? savePath.replace('C:\\Users\\You\\', '~/').split('\\').join('/') : os === 'linux' ? savePath.replace('C:\\Users\\You\\', '~/').split('\\').join('/') : savePath,
+      noop: () => {},
+      isMac: os === 'macos', isWin: os === 'windows', isLinux: os === 'linux'
+    };
+  }
+}
+</script>
+</body>
+</html>
