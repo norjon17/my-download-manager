@@ -14,12 +14,16 @@ npm run typecheck -w extension
 
 ## Load it unpacked
 
-The app writes the host manifests on every start. Without the app (development), build and
-register the host by hand once:
+Two separate things are needed: the **extension** in the browser (loaded by hand, steps below;
+browsers do not let any command install it) and the **native host registration**, which tells
+each browser where the `dm-native-host` helper is so the extension can reach the app.
+
+The app registers the host on every start, so normally you only do the steps below. To test the
+extension without the app (development), register the host by hand once:
 
 ```
 cargo build -p dm-native-host
-target/debug/dm-native-host --register     # --unregister removes the manifests again
+target/debug/dm-native-host --register     # registers the helper only, not the extension; --unregister undoes it
 ```
 
 - **Chrome / Edge / Brave / Vivaldi:** open `chrome://extensions` (`edge://extensions`), turn on
