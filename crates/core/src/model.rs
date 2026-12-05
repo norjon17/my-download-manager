@@ -180,7 +180,11 @@ pub struct CaptureRequest {
 
 /// Everything the UI needs to stay live. Emitted to Tauri as event "dm://event".
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "type")]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "type"
+)]
 pub enum CoreEvent {
     Added {
         download: Download,
@@ -210,4 +214,20 @@ pub enum CoreEvent {
         action: AfterDone,
         seconds: u32,
     },
+}
+
+#[cfg(test)]
+mod event_shape {
+    use super::*;
+
+    /// The UI reads `totalSpeed` (app/src/api/types.ts); rename_all alone would leave `total_speed`.
+    #[test]
+    fn progress_fields_are_camel_case() {
+        let ev = CoreEvent::Progress {
+            ticks: vec![],
+            total_speed: 5,
+        };
+        let json = serde_json::to_string(&ev).unwrap();
+        assert_eq!(json, r#"{"type":"progress","ticks":[],"totalSpeed":5}"#);
+    }
 }

@@ -70,17 +70,24 @@ pub enum AudioFormat {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase", tag = "mode")]
+// rename_all names the variants; rename_all_fields the fields inside them (the UI sends camelCase).
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "mode"
+)]
 pub enum MediaChoice {
     Video {
         selector: String,
         container: Container,
         subtitles: bool,
+        #[serde(alias = "embed_thumbnail_and_chapters")] // rows saved before 0.1.0 fix
         embed_thumbnail_and_chapters: bool,
     },
     Audio {
         format: AudioFormat,
         kbps: u32,
+        #[serde(alias = "cover_art")] // rows saved before 0.1.0 fix
         cover_art: bool,
         tags: bool,
         normalize: bool,
@@ -484,6 +491,28 @@ async fn kill_tree(child: &mut Child) -> MediaError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The JSON the UI sends (app/src/api/types.ts), plus rows saved with the old snake_case names.
+    #[test]
+    fn media_choice_reads_ui_json_and_old_rows() {
+        let ui = r#"{"mode":"audio","format":"mp3","kbps":320,"coverArt":true,"tags":true,"normalize":false}"#;
+        let old = r#"{"mode":"audio","format":"mp3","kbps":320,"cover_art":true,"tags":true,"normalize":false}"#;
+        let want = MediaChoice::Audio {
+            format: AudioFormat::Mp3,
+            kbps: 320,
+            cover_art: true,
+            tags: true,
+            normalize: false,
+        };
+        for json in [ui, old] {
+            assert_eq!(serde_json::from_str::<MediaChoice>(json).unwrap(), want);
+        }
+        assert_eq!(serde_json::to_string(&want).unwrap(), ui);
+
+        let video = r#"{"mode":"video","selector":"bv*+ba","container":"mp4","subtitles":false,"embedThumbnailAndChapters":true}"#;
+        let v: MediaChoice = serde_json::from_str(video).unwrap();
+        assert_eq!(serde_json::to_string(&v).unwrap(), video);
+    }
 
     #[test]
     fn free_name_never_reuses_a_file() {
