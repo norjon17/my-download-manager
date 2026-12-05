@@ -42,14 +42,41 @@ Put an empty file named `portable` next to the program: next to `DownloadManager
 
 ### Browser extension
 
-The extension is not on the browser stores yet; load it by hand:
+The extension is not on the browser stores yet, so you load it by hand. Browsers do not let an installer or a command add an extension that isn't in their store, so there is no file to double-click.
 
-1. Build it: `npm install && npm run build:ext` (see [Build from source](#build-from-source)).
-2. **Chrome, Edge, Brave, Vivaldi:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `extension/dist/chromium`.
-3. **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick `extension/dist/firefox/manifest.json`.
-4. Start the app once. It registers itself with the browsers, so the extension can reach it. **Settings → Browser integration** shows the status and has a **Repair** button.
+**1. Build it** (once, and again after you change the extension):
 
-More detail: [extension/README.md](extension/README.md).
+```bash
+npm install
+npm run build:ext        # → extension/dist/chromium and extension/dist/firefox
+```
+
+**2a. Chrome, Edge, Brave, Vivaldi**
+
+1. Open `chrome://extensions` (Edge: `edge://extensions`).
+2. Turn on **Developer mode** (switch at the top right).
+3. Drag the `extension/dist/chromium` folder onto the page, or click **Load unpacked** and pick that folder. On macOS, press **⌘ ⇧ G** in the picker to paste a path.
+4. Check that the ID shown is `cccdkdbfmemkeggiochpilcfjnhlpdla`. The app only accepts this ID.
+5. Pin it: puzzle-piece icon in the toolbar → pin **Download Manager**.
+
+After a rebuild, click the reload ↻ icon on its card; you don't need to load it again. Chrome may show a "Disable developer mode extensions" bubble at startup. That is normal for extensions not from the store.
+
+**2b. Firefox**
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…** and pick `extension/dist/firefox/manifest.json`.
+3. Open `about:addons` → **Download Manager** → **Permissions**, and turn on **Access your data for all websites**. Firefox doesn't grant this by default, and without it the extension can't see downloads or videos.
+4. Pin it: puzzle-piece icon → gear next to Download Manager → **Pin to Toolbar**.
+
+Firefox removes temporary add-ons when it quits, so repeat these steps after each restart. To keep it installed, the add-on needs Mozilla's free signature. Firefox Developer Edition and Nightly can also keep unsigned add-ons when `xpinstall.signatures.required` is `false` in `about:config` (for testing only).
+
+**3. Connect it to the app**
+
+Start the app once. It registers its browser helper (`dm-native-host`) with every installed browser, so the extension can reach it. Click the extension's toolbar icon; it should say it is connected. If not, use **Repair** in **Settings → Browser integration**.
+
+**Using it:** click a download link and the app takes it over. Hold **Alt** while clicking to let the browser download normally. Right-click a link or page for **Download with Download Manager** and **Download all links…**. Hover a video for the **Download video** button.
+
+More detail (permissions, how it works): [extension/README.md](extension/README.md).
 
 ### Video downloads
 
