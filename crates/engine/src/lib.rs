@@ -15,7 +15,11 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
+mod download;
+mod http;
 mod limiter;
+mod names;
+mod planner;
 pub use limiter::Limiter;
 
 /// What to download.
@@ -75,7 +79,11 @@ pub enum Event {
     },
     Checkpoint(Resume),
     /// A transient error; the engine is retrying on its own.
-    Retrying { attempt: u32, delay_ms: u64, reason: String },
+    Retrying {
+        attempt: u32,
+        delay_ms: u64,
+        reason: String,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -120,16 +128,23 @@ impl Error {
 pub struct Hosts(pub(crate) Arc<std::sync::Mutex<std::collections::HashMap<String, u32>>>);
 
 impl Hosts {
-    /// Learned connection cap for `host`, if any.
+    /// Learned connection cap for `host` (the URL's host name, without port), if any.
     pub fn cap(&self, host: &str) -> Option<u32> {
         self.0.lock().unwrap().get(host).copied()
     }
 }
 
 /// Probe a URL without downloading the body (used by the capture dialog).
+/// Sends `GET Range: bytes=0-0` and drops the body.
 pub async fn probe(url: &str, headers: &[(String, String)]) -> Result<Probe, Error> {
-    let _ = (url, headers);
-    todo!("engine-dev")
+    let resp = http::get(&http::client()?, url, headers, Some((0, 1)), None, None)
+        .await
+        .map_err(|f| f.err)?;
+    let (p, ..) = http::describe(&resp);
+    if http::is_web_page(&p) {
+        return Err(Error::GotWebPage);
+    }
+    Ok(p)
 }
 
 /// Download (or resume) a job. `limiters` are applied in order, e.g. [per-download, global].
@@ -141,19 +156,16 @@ pub async fn run(
     events: UnboundedSender<Event>,
     cancel: CancellationToken,
 ) -> Result<Finished, Error> {
-    let _ = (job, resume, limiters, hosts, events, cancel);
-    todo!("engine-dev")
+    download::run(job, resume, limiters, hosts, events, cancel).await
 }
 
 /// Rename `part` to `dest`; if `dest` exists, use `name (1).ext`, `name (2).ext`...
 /// Returns the path actually used. Never replaces an existing file.
 pub fn finalize(part: &Path, dest: &Path) -> std::io::Result<PathBuf> {
-    let _ = (part, dest);
-    todo!("engine-dev")
+    names::finalize(part, dest)
 }
 
 /// Make a string safe as a file name on Windows, macOS and Linux.
 pub fn sanitize_file_name(name: &str) -> String {
-    let _ = name;
-    todo!("engine-dev")
+    names::sanitize_file_name(name)
 }
