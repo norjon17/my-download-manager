@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Linux deps (WebKitGTK 4.1, tray)
         if: runner.os == 'Linux'
@@ -44,16 +44,19 @@ jobs:
 
       - run: cargo fmt --all --check
 
+      # Before cargo: tauri's generate_context! needs app/dist to exist.
+      - name: Frontend (app + extension)
+        run: |
+          npm ci
+          npm run typecheck -w app
+          npm run typecheck -w extension
+          npm test
+          npm run build -w app
+          npm run build -w extension
+
       # tauri-build fails if the externalBin sidecar file is missing.
       - run: node scripts/build-sidecar.mjs --debug
 
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-      - name: Frontend
-        working-directory: app
-        run: |
-          npm ci
-          npm run typecheck
-          npm test
-          npm run build

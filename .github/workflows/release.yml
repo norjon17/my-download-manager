@@ -46,7 +46,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Linux deps
         if: runner.os == 'Linux'
@@ -65,10 +65,9 @@ jobs:
           key: ${{ matrix.target }}
 
       - name: Build installers (beforeBuildCommand builds the sidecar + frontend)
-        working-directory: app
         run: |
           npm ci
-          npm run tauri -- build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          npm run tauri -w app -- build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
       - name: Portable builds
         run: node scripts/portable.mjs --target ${{ matrix.target }}
