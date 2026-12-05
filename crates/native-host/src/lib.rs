@@ -1,17 +1,55 @@
 //! Native-messaging host + browser registration. Owned by browser-ext-dev.
-//! CONTRACT: see docs/plan/CONTRACTS.md ("Browser bridge").
+//! CONTRACT: see docs/plan/CONTRACTS.md ("Browser bridge" and "Loopback IPC").
+//!
+//! Layout and ideas adapted from Prism's prism-native-host (MIT,
+//! Copyright (c) Prism Download Manager contributors).
+
+mod framing;
+mod host;
+mod register;
+
+use std::path::{Path, PathBuf};
+
+pub use framing::{FrameError, MAX_MESSAGE, read_message, write_message};
+pub use host::Host;
+pub use register::{
+    CHROME_EXTENSION_ID, FIREFOX_EXTENSION_ID, register, registered_browsers, unregister,
+};
 
 /// Host name registered with browsers.
 pub const HOST_NAME: &str = "com.dm.host";
 
-/// Write/repair the native-messaging manifests for every installed browser (Chrome, Edge,
-/// Brave, Chromium, Vivaldi, Firefox). Called by the app on every start. Idempotent.
-pub fn register(host_exe: &std::path::Path) -> std::io::Result<()> {
-    let _ = host_exe;
-    todo!("browser-ext-dev")
+/// Tauri identifier of the app (its data folder name).
+pub const APP_ID: &str = "com.dm.app";
+
+/// The app's data folder, by the same rule as the app (CONTRACTS.md "Data folder"):
+/// `<exe_dir>/data` when a `portable` file sits beside the executable, else Tauri 2's
+/// `app_data_dir` = `dirs::data_dir()/com.dm.app` (macOS ~/Library/Application Support,
+/// Windows %APPDATA% (Roaming), Linux $XDG_DATA_HOME or ~/.local/share).
+pub fn data_dir_for(exe_dir: &Path) -> Option<PathBuf> {
+    if exe_dir.join("portable").exists() {
+        return Some(exe_dir.join("data"));
+    }
+    dirs::data_dir().map(|d| d.join(APP_ID))
 }
 
-/// Remove every manifest `register` wrote.
-pub fn unregister() -> std::io::Result<()> {
-    todo!("browser-ext-dev")
+/// Folder of the running executable (the host and the app sit side by side).
+pub fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(Path::to_path_buf)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn portable_marker_wins() {
+        let t = tempfile::tempdir().unwrap();
+        assert_ne!(data_dir_for(t.path()), Some(t.path().join("data")));
+        std::fs::write(t.path().join("portable"), "").unwrap();
+        assert_eq!(data_dir_for(t.path()), Some(t.path().join("data")));
+    }
 }

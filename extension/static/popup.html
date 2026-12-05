@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download Manager</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Download Manager</h1>
+    <p id="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="status-text">Checking…</span></p>
+  </header>
+
+  <section class="card" aria-label="Settings">
+    <label class="row">
+      <span>Capture browser downloads</span>
+      <input id="capture" type="checkbox" role="switch">
+    </label>
+    <label class="row">
+      <span>Skip files smaller than (MB)</span>
+      <input id="minsize" type="number" min="0" step="0.5" inputmode="decimal">
+    </label>
+    <p class="hint">Alt+click a link to keep that download in the browser.</p>
+  </section>
+
+  <section aria-labelledby="recent-h">
+    <h2 id="recent-h">Recent downloads</h2>
+    <ul id="recent"></ul>
+  </section>
+
+  <button id="open" type="button">Open app</button>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

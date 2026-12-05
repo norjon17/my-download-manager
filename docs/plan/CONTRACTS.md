@@ -60,7 +60,9 @@ Extension ⇄ (native messaging, stdio, 4-byte length + JSON, ≤ 1 MB) ⇄ `dm-
 Messages from the extension:
 - `{"type":"ping"}` → `{"ok":true,"app":true|false,"version":"…"}`
 - `{"type":"capture","ask":true,"media":false,"browser":"chrome","items":[{"url","fileName","referrer","headers":[[k,v]…]}]}` → `{"ok":true,"accepted":bool}`
-- `{"type":"list"}` → `{"ok":true,"downloads":[…]}`
+- `{"type":"list"}` → `{"ok":true,"downloads":[…]}` (newest 50, without `segments`, so the reply stays under the 1 MB native-messaging limit)
+- `{"type":"open"}` → `{"ok":true}`. Starts the app in the foreground (no `--background`); single-instance brings an existing window forward.
+- `ping` never starts the app; `capture` and `list` do.
 
 If the app is not running the host starts it (the app binary sits next to the host binary;
 `--background` flag), waits up to 10 s for `ipc.json`, then forwards. Any failure → `{"ok":false,"error":"…"}`

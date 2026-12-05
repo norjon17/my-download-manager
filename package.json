@@ -1,0 +1,11 @@
+{
+  "name": "download-manager",
+  "private": true,
+  "workspaces": ["app", "extension"],
+  "scripts": {
+    "dev": "npm run tauri dev -w app",
+    "ui": "npm run dev -w app",
+    "build": "npm run build -w app && npm run build -w extension",
+    "test": "npm test -w app && npm test -w extension"
+  }
+}
