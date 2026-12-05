@@ -1,0 +1,32 @@
+[package]
+name = "dm-app"
+description = "Download Manager desktop shell (Tauri 2)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "download-manager"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+dm-core.workspace = true
+dm-media.workspace = true
+dm-native-host = { path = "../../crates/native-host" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+dirs.workspace = true
+tracing-subscriber = "0.3"
+# macos-private-api: needed for the transparent dropzone window on macOS (not App Store bound).
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-autostart = "2"

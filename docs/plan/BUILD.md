@@ -1,6 +1,6 @@
 # Build and packaging plan
 
-Status: these are **recommendations**. They get set up in Phase 1 (foundations) and Phase 7 (release). No build files exist yet.
+Status: the shell, packaging scripts and CI exist (see **Status of implementation** at the end). Not yet used: sccache, nextest, `just`/xtask.
 
 ## 1. What we ship
 
@@ -22,7 +22,7 @@ Updates work differently by build type:
 
 How the packages get made:
 - **Tauri 2's bundler** makes the NSIS, MSI, DMG, deb, rpm and AppImage packages.
-- **Our own `xtask dist` step** makes the portable zip and the `.app.zip`.
+- **`scripts/portable.mjs`** makes the portable zip and the `.app.zip` after `tauri build`.
 - **Each OS builds on its own machine.** Installers don't cross-compile reliably, so this PC builds the Windows packages and CI builds macOS and Linux.
 
 **Unsigned builds still work but show warnings, so a decision is needed before the first public release:**
@@ -76,20 +76,31 @@ strip = "symbols"
 
 ## 3. One set of commands
 
-There will be a `justfile` (`just` is a cross-platform task runner), backed by a Rust `xtask` for the packaging logic:
+Plain npm + cargo (no `just`, no xtask). Frontend commands run in `app/` (it has its own `package-lock.json`).
 
 | Command | Does |
 |---|---|
-| `just dev` | Runs the app with hot reload (Vite dev server + `tauri dev`) |
-| `just check` | Runs fmt, clippy, cargo-nextest and vitest, in parallel |
-| `just build` | Builds the release profile app for this OS |
-| `just dist` | Uses the `dist` profile to make the installers **and** the portable builds for this OS, plus checksums, into `dist/` |
-| `just dist-all` | Triggers the CI release workflow (Windows + macOS + Linux) |
+| `cd app && npm run tauri dev` | Runs the app with hot reload (builds the browser-host sidecar, starts Vite on :1420, then `tauri dev`) |
+| `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` | Rust checks (run `node scripts/build-sidecar.mjs --debug` once first: tauri-build needs the sidecar file) |
+| `cd app && npm run typecheck && npm test` | UI checks |
+| `cd app && npm run tauri build` | Release-profile installers for this OS into `target/release/bundle/` |
+| `node scripts/portable.mjs` | After a build: copies the installers to `dist/` and makes the portable zip / `.app.zip` |
+| `git tag v0.1.0 && git push --tags` | CI release workflow: every OS, `dist` profile settings, portable builds, `SHA256SUMS`, draft GitHub release |
 
-Tools to install in Phase 1:
-- Rust (stable, via rustup)
-- Node 22 LTS and pnpm
-- `just`
-- `cargo-nextest`
-- `sccache`
-- Windows only: Visual Studio Build Tools (C++)
+Release builds in CI apply the `dist` profile through `CARGO_PROFILE_RELEASE_LTO=fat`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, `CARGO_PROFILE_RELEASE_STRIP=symbols`, so Tauri keeps its normal `release` paths. Locally: set the same three variables before `npm run tauri build`.
+
+Other scripts: `node scripts/make-icon.mjs` redraws `app/src-tauri/icons/source.png`; then `cd app && npx tauri icon src-tauri/icons/source.png` regenerates every icon (delete the `android/` and `ios/` folders it adds).
+
+Tools: Rust (stable, via rustup), Node 22 LTS + npm. Windows: Visual Studio Build Tools (C++). Linux: `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev`.
+
+## Status of implementation
+
+Done (platform-dev):
+- `app/src-tauri`: Tauri 2 shell (`dm-app`, binary `download-manager`), every CONTRACTS.md command, `dm://event` forwarding, tray/menu bar, windows, notifications, single instance, autostart, `--background`, portable data folder, native host as a sidecar registered on start.
+- `.github/workflows/ci.yml` (fmt, clippy, test, frontend on Windows/macOS/Linux) and `release.yml` (tags `v*` → draft release, unsigned).
+- `scripts/build-sidecar.mjs`, `scripts/portable.mjs`, `scripts/make-icon.mjs`.
+
+Left to do:
+- shortcut: **updater is not enabled.** `tauri-plugin-updater` needs a signing keypair (`npx tauri signer generate`, private key + password as `TAURI_SIGNING_PRIVATE_KEY[_PASSWORD]` secrets), the public key and an endpoint (e.g. the GitHub `latest.json`) in `tauri.conf.json` (`plugins.updater`), `bundle.createUpdaterArtifacts: true`, and a job that writes and uploads `latest.json`. Do it before the first public release; never ship an unsigned manifest.
+- shortcut: **code signing is off.** Hooks are commented in `release.yml` (Apple secrets; Windows `bundle.windows.signCommand`).
+- Not done: file/magnet associations, native Mica/vibrancy, detecting RDP / software rendering / Reduce transparency to force Solid, sccache and nextest in CI, Windows ARM64 MSI.

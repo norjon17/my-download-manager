@@ -27,10 +27,22 @@ pub const APP_ID: &str = "com.dm.app";
 /// `app_data_dir` = `dirs::data_dir()/com.dm.app` (macOS ~/Library/Application Support,
 /// Windows %APPDATA% (Roaming), Linux $XDG_DATA_HOME or ~/.local/share).
 pub fn data_dir_for(exe_dir: &Path) -> Option<PathBuf> {
-    if exe_dir.join("portable").exists() {
-        return Some(exe_dir.join("data"));
+    let root = portable_root(exe_dir);
+    if root.join("portable").exists() {
+        return Some(root.join("data"));
     }
     dirs::data_dir().map(|d| d.join(APP_ID))
+}
+
+/// Folder holding the `portable` marker: the executable's folder, or the folder
+/// beside the `.app` bundle on macOS (`X.app/Contents/MacOS`). The app uses this too.
+pub fn portable_root(exe_dir: &Path) -> PathBuf {
+    match exe_dir.ancestors().nth(2) {
+        Some(app) if app.extension().is_some_and(|e| e == "app") => {
+            app.parent().unwrap_or(app).to_path_buf()
+        }
+        _ => exe_dir.to_path_buf(),
+    }
 }
 
 /// Folder of the running executable (the host and the app sit side by side).
@@ -51,5 +63,14 @@ mod tests {
         assert_ne!(data_dir_for(t.path()), Some(t.path().join("data")));
         std::fs::write(t.path().join("portable"), "").unwrap();
         assert_eq!(data_dir_for(t.path()), Some(t.path().join("data")));
+    }
+
+    #[test]
+    fn portable_root_is_beside_exe_or_app_bundle() {
+        assert_eq!(portable_root(Path::new("/x/dm")), Path::new("/x/dm"));
+        assert_eq!(
+            portable_root(Path::new("/x/usb/Download Manager.app/Contents/MacOS")),
+            Path::new("/x/usb")
+        );
     }
 }
