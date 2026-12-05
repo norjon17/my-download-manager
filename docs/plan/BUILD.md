@@ -75,15 +75,15 @@ strip = "symbols"
 
 ## 3. One set of commands
 
-Plain npm + cargo (no `just`, no xtask). Frontend commands run in `app/` (it has its own `package-lock.json`).
+Plain npm + cargo (no `just`, no xtask), run from the repo root (one npm workspace, one `package-lock.json`). The README has the full list.
 
 | Command | Does |
 |---|---|
-| `cd app && npm run tauri dev` | Runs the app with hot reload (builds the browser-host sidecar, starts Vite on :1420, then `tauri dev`) |
+| `npm run dev` | Runs the app with hot reload (builds the browser-host sidecar, starts Vite on :1420, then `tauri dev`) |
 | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` | Rust checks (run `node scripts/build-sidecar.mjs --debug` once first: tauri-build needs the sidecar file) |
-| `cd app && npm run typecheck && npm test` | UI checks |
-| `cd app && npm run tauri build` | Release-profile installers for this OS into `target/release/bundle/` |
-| `node scripts/portable.mjs` | After a build: copies the installers to `dist/` and makes the portable zip / `.app.zip` |
+| `npm run typecheck -w app && npm test` | UI checks |
+| `npm run build` | Release-profile installers for this OS into `target/release/bundle/` |
+| `npm run portable` | After a build: copies the installers to `dist/` and makes the portable zip / `.app.zip` |
 | `git tag v0.1.0 && git push --tags` | CI release workflow: every OS, `dist` profile settings, portable builds, `SHA256SUMS`, draft GitHub release |
 
 Release builds in CI apply the `dist` profile through `CARGO_PROFILE_RELEASE_LTO=fat`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, `CARGO_PROFILE_RELEASE_STRIP=symbols`, so Tauri keeps its normal `release` paths. Locally: set the same three variables before `npm run tauri build`.
