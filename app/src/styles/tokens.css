@@ -67,6 +67,7 @@
   --seg-on: #2a2d3a;
   --line: rgba(255, 255, 255, 0.07);
   --line2: rgba(255, 255, 255, 0.12);
+  --control-line: rgba(255, 255, 255, 0.38); /* buttons/fields/chips: 3:1 against the surface (WCAG 1.4.11) */
   --ok: #43d68a;
   --ok-bar: rgba(67, 214, 138, 0.45);
   --warn: #f4b648;
@@ -111,6 +112,7 @@
   --seg-on: #ffffff;
   --line: rgba(20, 28, 48, 0.08);
   --line2: rgba(20, 28, 48, 0.13);
+  --control-line: rgba(20, 28, 48, 0.5); /* buttons/fields/chips: 3:1 against the surface (WCAG 1.4.11) */
   --ok: #0c7140; /* was #0f8a4e: 4.2:1 even on the sheet */
   --ok-bar: rgba(15, 138, 78, 0.45);
   --warn: #834c00;

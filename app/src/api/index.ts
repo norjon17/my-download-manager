@@ -50,6 +50,8 @@ export const api = {
   readClipboard: () => call<string | null>('read_clipboard'),
   browserStatus: () => call<BrowserStatus>('browser_status'),
   repairBrowser: () => call<BrowserStatus>('repair_browser'),
+  /** Save the log files as one text file (save dialog); null if cancelled. */
+  exportLogs: () => call<string | null>('export_logs'),
 };
 
 /** Subscribe to "dm://event". Returns an unsubscribe function. */

@@ -328,6 +328,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
   read_clipboard: async () => { try { return await navigator.clipboard.readText(); } catch { return null; } },
   browser_status: () => ({ registered: settings.browserIntegration, browsers: settings.browserIntegration ? ['Chrome', 'Firefox'] : [] }),
   repair_browser: () => { saveSettings({ ...settings, browserIntegration: true }); return handlers.browser_status({}); },
+  export_logs: () => '~/Downloads/download-manager-logs.txt',
 };
 
 export async function mockInvoke(cmd: string, args: Args = {}): Promise<unknown> {

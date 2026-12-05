@@ -14,20 +14,19 @@ Every release produces both **installers** and **portable** builds.
 
 Every release also includes:
 - `SHA256SUMS`
-- A signed `latest.json` for the updater
 
-Updates work differently by build type:
-- **Installed builds** update themselves, using signed updates.
-- **Portable builds** check for updates and offer the new zip or AppImage.
+Updates: there is no auto-updater (decision 2026-12-05, free software, no signing). Users download new versions from the GitHub releases page.
 
 How the packages get made:
 - **Tauri 2's bundler** makes the NSIS, MSI, DMG, deb, rpm and AppImage packages.
 - **`scripts/portable.mjs`** makes the portable zip and the `.app.zip` after `tauri build`.
 - **Each OS builds on its own machine.** Installers don't cross-compile reliably, so this PC builds the Windows packages and CI builds macOS and Linux.
 
-**Unsigned builds still work but show warnings, so a decision is needed before the first public release:**
-- **Windows:** without a code-signing certificate, SmartScreen shows "Windows protected your PC". Options are Azure Trusted Signing (cheap, monthly) or an OV/EV certificate.
-- **macOS:** without an Apple Developer ID and notarisation (US$99/yr), users see "unidentified developer".
+**Builds are unsigned (decision 2026-12-05: free software, no paid certificates).** Users will see a warning on first launch; the release notes should say how to get past it:
+- **Windows:** SmartScreen shows "Windows protected your PC" → **More info → Run anyway**.
+- **macOS:** the app is ad-hoc signed (`signingIdentity: "-"`, free; Apple silicon will not run an app with no signature at all). Gatekeeper says it "cannot be opened" → **System Settings → Privacy & Security → Open Anyway**, or `xattr -dr com.apple.quarantine "/Applications/Download Manager.app"`.
+
+**Crash reports:** none are sent anywhere. The app keeps `logs/app.log` (+ `app.1.log`, 5 MB each) in its data folder and logs panics there; **Settings → Advanced → Export logs…** saves them as one text file the user can attach to a GitHub issue.
 
 **WebView2 on portable Windows:** Windows 11 already has it, and so does almost every up-to-date Windows 10. If it's missing, the portable app shows a download link. Optional: a "portable-offline" zip that bundles a fixed WebView2 runtime, which adds about 150 MB.
 
@@ -101,6 +100,5 @@ Done (platform-dev):
 - `scripts/build-sidecar.mjs`, `scripts/portable.mjs`, `scripts/make-icon.mjs`.
 
 Left to do:
-- shortcut: **updater is not enabled.** `tauri-plugin-updater` needs a signing keypair (`npx tauri signer generate`, private key + password as `TAURI_SIGNING_PRIVATE_KEY[_PASSWORD]` secrets), the public key and an endpoint (e.g. the GitHub `latest.json`) in `tauri.conf.json` (`plugins.updater`), `bundle.createUpdaterArtifacts: true`, and a job that writes and uploads `latest.json`. Do it before the first public release; never ship an unsigned manifest.
-- shortcut: **code signing is off.** Hooks are commented in `release.yml` (Apple secrets; Windows `bundle.windows.signCommand`).
+- By decision, no code signing and no auto-updater. If that changes: signing hooks are commented in `release.yml`; `tauri-plugin-updater` needs a free keypair (`npx tauri signer generate`), never an unsigned manifest.
 - Not done: file/magnet associations, native Mica/vibrancy, detecting RDP / software rendering / Reduce transparency to force Solid, sccache and nextest in CI, Windows ARM64 MSI.

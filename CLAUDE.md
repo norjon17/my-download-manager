@@ -18,9 +18,9 @@ An **IDM-class download manager** for Windows 10 21H2+/11, macOS 12+ and Linux (
 
 ## Current status
 
-- **Phases 1–6 are built and committed** (engine, core + IPC, Tauri shell + React UI, extension + native host, media). Phase 7 hardening is in progress; Phase 8 is "later".
+- **Phases 1–7 are built and committed** (engine, core + IPC, Tauri shell + React UI, extension + native host, media, hardening). Phase 8 is "later"; localisation is not started.
 - **Run it:** `npm install`, then `npm run dev` (Tauri) or `npm run ui` (UI only, on the mock backend in a browser). `cargo test --workspace` and `npm test` cover the Rust and TypeScript side. Seams between parts are in [docs/plan/CONTRACTS.md](docs/plan/CONTRACTS.md).
-- **Waiting on the user:** code-signing certificates, updater signing keys and a crash-report endpoint (Phase 7), and the GitHub remote.
+- **Release decisions (2026-12-05):** free software, so builds are **unsigned** (macOS ad-hoc only) with **no auto-updater**. No crash reports are sent; logs stay local and the user exports them from Settings → Advanced. Still waiting on the user: the GitHub remote.
 
 ## Workspace layout (must be the same on every machine)
 

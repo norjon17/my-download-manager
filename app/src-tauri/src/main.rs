@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod logs;
 mod tray;
 
 use std::collections::{HashMap, HashSet};
@@ -19,7 +20,6 @@ use tokio::sync::broadcast::error::RecvError;
 pub struct PendingCaptures(pub Mutex<HashMap<String, CaptureRequest>>);
 
 fn main() {
-    tracing_subscriber::fmt::init();
     let background = std::env::args().any(|a| a == "--background");
 
     tauri::Builder::default()
@@ -47,6 +47,13 @@ fn main() {
                 None => handle.path().app_data_dir()?,
             };
             std::fs::create_dir_all(&data_dir)?;
+            app.manage(logs::LogDir(logs::init(&data_dir)));
+            tracing::info!(
+                version = %app.package_info().version,
+                os = std::env::consts::OS,
+                portable = portable.is_some(),
+                "started"
+            );
             let download_dir = dirs::download_dir()
                 .or_else(|| dirs::home_dir().map(|h| h.join("Downloads")))
                 .unwrap_or_else(|| data_dir.join("Downloads"));
@@ -122,6 +129,7 @@ fn main() {
             commands::read_clipboard,
             commands::browser_status,
             commands::repair_browser,
+            commands::export_logs,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build the Tauri app")

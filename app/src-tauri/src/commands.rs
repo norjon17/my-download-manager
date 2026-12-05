@@ -285,6 +285,28 @@ pub async fn repair_browser() -> std::result::Result<BrowserStatus, String> {
     Ok(browser_status().await)
 }
 
+/// Saves the log files as one text file where the user picks, then reveals it.
+/// Returns the saved path, or None if the user cancelled.
+#[tauri::command]
+pub async fn export_logs(
+    app: AppHandle,
+    dir: State<'_, crate::logs::LogDir>,
+) -> std::result::Result<Option<String>, String> {
+    let Some(to) = app
+        .dialog()
+        .file()
+        .set_file_name("download-manager-logs.txt")
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let to = to.into_path().map_err(|e| e.to_string())?;
+    let version = app.package_info().version.to_string();
+    crate::logs::export(&dir.0, &version, &to).map_err(|e| e.to_string())?;
+    let _ = app.opener().reveal_item_in_dir(&to);
+    Ok(Some(to.display().to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::route_for;

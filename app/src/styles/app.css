@@ -73,7 +73,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 }
 .btn-primary { border: 0; background: var(--acc-btn); color: var(--on-acc); font-weight: 600; padding: 0 18px; box-shadow: 0 6px 18px -6px var(--acc); }
 .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-.btn { border: 1px solid var(--line2); background: var(--btn); color: var(--ink); }
+.btn { border: 1px solid var(--control-line); background: var(--btn); color: var(--ink); }
 .btn:hover:not(:disabled) { background: var(--line2); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--ink2); }
 .btn.ghost-line { height: 30px; background: transparent; color: var(--ink2); font-size: var(--f12); font-weight: 400; }
@@ -95,7 +95,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .link-btn.acc { color: var(--acc-ink); font-weight: 500; }
 
 .chip {
-  height: 26px; border-radius: 13px; padding: 0 12px; font-size: var(--f12); border: 1px solid var(--line2);
+  height: 26px; border-radius: 13px; padding: 0 12px; font-size: var(--f12); border: 1px solid var(--control-line);
   background: transparent; color: var(--ink2); white-space: nowrap;
 }
 .chip:hover:not(:disabled) { color: var(--ink); }
@@ -126,7 +126,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .range.w180::-webkit-slider-thumb { width: 16px; height: 16px; }
 
 .field {
-  width: 100%; height: 28px; border-radius: 7px; border: 1px solid var(--line2); background: var(--field); color: var(--ink);
+  width: 100%; height: 28px; border-radius: 7px; border: 1px solid var(--control-line); background: var(--field); color: var(--ink);
   padding: 0 10px; font-size: var(--f12); outline: none;
 }
 .field.mono { font-size: var(--f115); }
@@ -144,7 +144,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .select-chev { position: absolute; right: 8px; top: 8px; pointer-events: none; color: var(--ink2); }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: var(--f125); cursor: pointer; }
 .check-row input { width: 14px; height: 14px; margin: 0; accent-color: var(--acc); flex: none; }
-.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line2); border-radius: 7px; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--control-line); border-radius: 7px; }
 .stepper button { width: 26px; height: 26px; border: 0; background: transparent; color: var(--ink2); }
 .stepper span { min-width: 28px; text-align: center; }
 .radio-dot { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1.5px solid var(--ink3); }
@@ -214,7 +214,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 10px; font-weight: 600; font-size: var(--f14); letter-spacing: -0.01em; }
 .new-btn { width: 100%; }
 .search-btn {
-  height: 30px; margin-top: 6px; border-radius: 8px; border: 1px solid var(--line2); background: var(--well); color: var(--ink3);
+  height: 30px; margin-top: 6px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--well); color: var(--ink3);
   display: flex; align-items: center; gap: 8px; padding: 0 10px; flex: none;
 }
 .search-btn span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -453,7 +453,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .set-nav { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
 .set-title { font-weight: 600; font-size: var(--f15); letter-spacing: -0.01em; padding: 4px 8px 10px; }
 .search-field {
-  height: 30px; margin-bottom: 8px; border-radius: 8px; border: 1px solid var(--line2); background: var(--well); color: var(--ink3);
+  height: 30px; margin-bottom: 8px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--well); color: var(--ink3);
   display: flex; align-items: center; gap: 8px; padding: 0 10px; flex: none;
 }
 .search-field:focus-within { border-color: var(--acc); }
@@ -497,10 +497,10 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 [data-theme='light'] .mat-solid { background: rgb(240, 242, 247); border-color: rgba(20, 28, 48, 0.13); }
 .swatch { width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; flex: none; }
 .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--sw); }
-.ts-btn { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line2); background: transparent; color: var(--ink2); }
+.ts-btn { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--control-line); background: transparent; color: var(--ink2); }
 .ts-btn.small { font-size: 11px; } .ts-btn.large { font-size: 15px; }
 .days { display: flex; gap: 2px; }
-.days button { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line2); background: transparent; color: var(--ink2); font-size: var(--f11); }
+.days button { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--control-line); background: transparent; color: var(--ink2); font-size: var(--f11); }
 .days button[aria-pressed='true'] { background: var(--acc-sel); border-color: var(--acc); color: var(--ink); }
 
 /* ---------- video ---------- */
@@ -532,7 +532,7 @@ kbd { font-family: var(--mono); font-size: var(--f10); padding: 1px 5px; border-
 .mode-tabs button[aria-selected='true'] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .qual-row { width: 100%; height: 42px; border: 0; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; padding: 0 14px; text-align: left; background: transparent; color: var(--ink); }
 .qual-row:last-child { border-bottom: 0; }
-.qual-row .radio-dot { width: 14px; height: 14px; border-color: var(--line2); }
+.qual-row .radio-dot { width: 14px; height: 14px; border-color: var(--control-line); }
 .qual-row[aria-checked='true'] { background: var(--acc-sel); }
 .qual-row[aria-checked='true'] .radio-dot { border: 4px solid var(--acc); }
 .codec { font-size: calc(10.5px * var(--ts)); font-weight: 600; padding: 2px 7px; border-radius: 10px; border: 1px solid var(--line2); color: var(--ink2); }

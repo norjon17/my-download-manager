@@ -18,7 +18,7 @@ const NAV: [string, string, string][] = [
   ['Video', P.video, 'mp3 audio container bitrate'],
   ['Notifications', P.bell, 'toast finished'],
   ['Privacy & security', P.shield, 'token cookies'],
-  ['Advanced', P.code, 'data portable'],
+  ['Advanced', P.code, 'data portable logs export bug report'],
   ['About', P.info, 'version licence'],
 ];
 const ACCENTS: [string, string][] = [['#6f8dff', 'Periwinkle'], ['#2fcbe6', 'Cyan'], ['#2ed3a9', 'Teal'], ['#f2c14e', 'Amber'], ['#f472b6', 'Pink'], ['#a3a7b5', 'Graphite']];
@@ -194,9 +194,12 @@ function Section({ name, settings: s }: { name: string; settings: Settings }) {
       return (
         <>
           <Head title="Advanced" sub="For troubleshooting." />
+          <section className="set-card">
+            <ExportLogs />
+          </section>
           <section className="set-card prose">
             <p>All data lives in one SQLite database in the app data folder. Put an empty file named <code>portable</code> next to the program to keep data in <code>./data</code> beside it instead.</p>
-            <p>yt-dlp and ffmpeg are taken from your PATH, or downloaded into the data folder's <code>tools/</code> and checked by SHA-256 before first use.</p>
+            <p>yt-dlp and ffmpeg are downloaded into the data folder's <code>tools/</code> and checked by SHA-256 before first use.</p>
           </section>
         </>
       );
@@ -219,6 +222,27 @@ function Autostart() {
   return (
     <Row label="Start with the system" hint={inTauri ? 'Runs in the tray, ready for the browser' : 'Available in the desktop app'}>
       <Switch label="Start with the system" on={!!on} onChange={(v) => inTauri && autostart(v).then(setOn)} />
+    </Row>
+  );
+}
+
+function ExportLogs() {
+  const [state, setState] = useState<string>('Logs stay on this computer. Export them to send with a bug report; they may include download addresses, never cookies or passwords.');
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const path = await api.exportLogs();
+      if (path) setState(`Saved to ${path}`);
+    } catch (e) {
+      setState(`Could not export logs: ${e}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Row label="Logs" hint={<span role="status">{state}</span>}>
+      <button className="btn sm" disabled={busy} onClick={run}>{busy ? 'Exporting…' : 'Export logs…'}</button>
     </Row>
   );
 }
