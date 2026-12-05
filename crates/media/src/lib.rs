@@ -3,9 +3,17 @@
 //!
 //! CONTRACT (dm-core codes against this; change only together with crates/core):
 
+mod parse;
+mod tools;
+
+use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 
 use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::process::{Child, Command};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
@@ -89,20 +97,29 @@ pub struct Tools {
     pub dir: PathBuf,
 }
 
-impl Tools {
-    /// Path to yt-dlp: PATH first, else `dir`, else download a pinned release and verify it.
-    pub async fn yt_dlp(&self) -> Result<PathBuf, MediaError> { todo!("media-dev") }
-    /// Path to ffmpeg, same rules.
-    pub async fn ffmpeg(&self) -> Result<PathBuf, MediaError> { todo!("media-dev") }
-}
 
 /// `yt-dlp -J` the page. Only call on a user action (it carries cookies).
 pub async fn inspect(tools: &Tools, url: &str, cookies_header: Option<&str>) -> Result<MediaInfo, MediaError> {
-    let _ = (tools, url, cookies_header);
-    todo!("media-dev")
+    check_url(url)?;
+    let mut cmd = command(&tools.yt_dlp().await?);
+    cmd.args(["--ignore-config", "-J", "--no-warnings", "--flat-playlist", "--no-playlist"]);
+    if let Some(c) = cookies_header {
+        if c.contains(['\r', '\n']) {
+            return Err(MediaError::Failed("invalid cookie header".into())); // would smuggle extra headers
+        }
+        // shortcut: the cookie shows in the process list to other local users; use a --cookies temp file if that matters
+        cmd.arg("--add-header").arg(format!("Cookie:{c}"));
+    }
+    let out = cmd.arg("--").arg(url).output().await.map_err(spawn_err)?;
+    if !out.status.success() {
+        return Err(parse::friendly_error(&String::from_utf8_lossy(&out.stderr)));
+    }
+    parse::parse_info(&String::from_utf8_lossy(&out.stdout), url)
 }
 
 /// Download one media item into `out_dir`. Returns the produced file.
+/// Partial files stay in `temp_dir` on cancel/failure, so calling again with the same `temp_dir` resumes.
+/// Progress: bytes; video and audio streams are summed, so `total` grows when the audio stream starts.
 pub async fn download(
     tools: &Tools,
     url: &str,
@@ -112,11 +129,34 @@ pub async fn download(
     events: UnboundedSender<MediaEvent>,
     cancel: CancellationToken,
 ) -> Result<PathBuf, MediaError> {
-    let _ = (tools, url, choice, out_dir, temp_dir, events, cancel);
-    todo!("media-dev")
+    check_url(url)?;
+    let (yt, ffmpeg) = (tools.yt_dlp().await?, tools.ffmpeg().await?);
+    let mut cmd = command(&yt);
+    cmd.args(["--ignore-config", "--no-playlist", "--newline", "--progress", "--no-overwrites", "-N", "8"])
+        .args(["--progress-template", parse::DL_TEMPLATE, "--progress-template", parse::PP_TEMPLATE, "--print", parse::FILE_PRINT])
+        .args(["-o", "%(title).180B [%(id).20B].%(ext)s"]) // bytes, not chars: names are capped at 255 bytes
+        .arg("-P").arg(prefixed("temp:", temp_dir))
+        .arg("-P").arg(prefixed("home:", out_dir))
+        .arg("--ffmpeg-location").arg(&ffmpeg)
+        .args(parse::choice_args(choice))
+        .arg("--").arg(url);
+    let (mut progress, mut file, mut log) = (parse::DlProgress::default(), None, VecDeque::new());
+    let status = run(cmd, &cancel, |line| match progress.feed(line) {
+        Some(parse::DlLine::Event(e)) => drop(events.send(e)),
+        Some(parse::DlLine::File(f)) => file = Some(f),
+        None => remember(&mut log, line),
+    })
+    .await?;
+    match file {
+        Some(f) if status.success() => Ok(f),
+        _ if !status.success() => Err(parse::friendly_error(&Vec::from(log).join("\n"))),
+        _ => Err(MediaError::Failed("yt-dlp finished without reporting a file".into())),
+    }
 }
 
-/// Convert a local file with ffmpeg. Returns the produced file (never overwrites).
+/// Convert a local file with ffmpeg. Returns the produced file (never overwrites): `name.mp3`, else `name (2).mp3`, …
+/// Progress units are milliseconds of media, not bytes: `downloaded` = ms converted, `total` = duration in ms,
+/// `speed` = media ms per second (1000 = realtime), stage = Converting.
 pub async fn convert(
     tools: &Tools,
     input: &Path,
@@ -125,6 +165,165 @@ pub async fn convert(
     events: UnboundedSender<MediaEvent>,
     cancel: CancellationToken,
 ) -> Result<PathBuf, MediaError> {
-    let _ = (tools, input, format, kbps, events, cancel);
-    todo!("media-dev")
+    if !input.is_file() {
+        return Err(MediaError::Failed(format!("{} was not found", input.display())));
+    }
+    let ffmpeg = tools.ffmpeg().await?;
+    // `ffmpeg -i` alone prints duration and streams to stderr (then exits non-zero: no output given)
+    let info = command(&ffmpeg).args(["-hide_banner", "-nostdin", "-i"]).arg(prefixed("file:", input)).output().await.map_err(spawn_err)?;
+    let (duration_ms, codec) = parse::probe(&String::from_utf8_lossy(&info.stderr));
+    if codec.is_none() {
+        return Err(MediaError::Failed("This file has no audio that ffmpeg can read.".into()));
+    }
+    let output = free_name(input, parse::audio_codec(format).0).map_err(|e| MediaError::Failed(format!("can't create the output file: {e}")))?;
+    let mut cmd = command(&ffmpeg);
+    // -y only overwrites the empty placeholder free_name just reserved for us
+    cmd.args(["-hide_banner", "-nostdin", "-y", "-nostats", "-progress", "pipe:1", "-i"]).arg(prefixed("file:", input))
+        .arg("-vn")
+        .args(parse::convert_args(format, kbps, codec.as_deref()))
+        .arg(prefixed("file:", &output)); // file: so a name like "http:x" is never read as a protocol
+    let (mut progress, mut log) = (parse::FfProgress::default(), VecDeque::new());
+    let result = run(cmd, &cancel, |line| match progress.feed(line, duration_ms) {
+        Some(e) => drop(events.send(e)),
+        None => remember(&mut log, line),
+    })
+    .await;
+    match result {
+        Ok(s) if s.success() => Ok(output),
+        other => {
+            let _ = tokio::fs::remove_file(&output).await; // ours: reserved by free_name
+            Err(other.err().unwrap_or_else(|| MediaError::Failed(format!("ffmpeg could not convert the file: {}", log.back().map_or("", String::as_str)))))
+        }
+    }
+}
+
+fn check_url(url: &str) -> Result<(), MediaError> {
+    let lower = url.trim_start().to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") { Ok(()) } else { Err(MediaError::Unsupported) }
+}
+
+fn prefixed(prefix: &str, path: &Path) -> OsString {
+    let mut s = OsString::from(prefix);
+    s.push(path);
+    s
+}
+
+fn spawn_err(e: std::io::Error) -> MediaError {
+    MediaError::MissingTool(format!("could not start helper program: {e}"))
+}
+
+/// Keeps the last lines of output for error messages.
+fn remember(log: &mut VecDeque<String>, line: &str) {
+    if log.len() == 40 {
+        log.pop_front();
+    }
+    log.push_back(line.to_string());
+}
+
+/// Reserves `<stem>.<ext>` (or `<stem> (n).<ext>`) next to `input` by creating it empty, so no one else takes it.
+fn free_name(input: &Path, ext: &str) -> std::io::Result<PathBuf> {
+    let stem = input.file_stem().unwrap_or_default().to_string_lossy();
+    for n in 1.. {
+        let name = if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") };
+        let path = input.with_file_name(name);
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(_) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!()
+}
+
+fn command(program: &Path) -> Command {
+    let mut c = Command::new(program);
+    c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    #[cfg(unix)]
+    c.process_group(0); // own group: cancel must also kill yt-dlp's PyInstaller child and its ffmpeg
+    #[cfg(windows)]
+    c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashing from a GUI app
+    c
+}
+
+/// Runs `cmd`, handing every stdout and stderr line to `on_line`; kills the process tree on cancel.
+async fn run(mut cmd: Command, cancel: &CancellationToken, mut on_line: impl FnMut(&str)) -> Result<std::process::ExitStatus, MediaError> {
+    let mut child = cmd.spawn().map_err(spawn_err)?;
+    let mut out = BufReader::new(child.stdout.take().expect("piped")).split(b'\n');
+    let mut err = BufReader::new(child.stderr.take().expect("piped")).split(b'\n');
+    let (mut out_open, mut err_open) = (true, true);
+    let mut line = |b: Vec<u8>| on_line(String::from_utf8_lossy(&b).trim_end_matches('\r'));
+    while out_open || err_open {
+        tokio::select! {
+            _ = cancel.cancelled() => return Err(kill_tree(&mut child).await),
+            r = out.next_segment(), if out_open => match r { Ok(Some(b)) => line(b), _ => out_open = false },
+            r = err.next_segment(), if err_open => match r { Ok(Some(b)) => line(b), _ => err_open = false },
+        }
+    }
+    tokio::select! {
+        _ = cancel.cancelled() => Err(kill_tree(&mut child).await),
+        s = child.wait() => s.map_err(|e| MediaError::Failed(e.to_string())),
+    }
+}
+
+async fn kill_tree(child: &mut Child) -> MediaError {
+    #[cfg(unix)]
+    if let Some(pid) = child.id() {
+        // SAFETY: plain syscall; a negative pid targets the process group made in `command`
+        unsafe { libc::kill(-(pid as i32), libc::SIGKILL) };
+    }
+    #[cfg(windows)]
+    if let Some(pid) = child.id() {
+        let _ = Command::new(tools::system32("taskkill.exe")).args(["/T", "/F", "/PID"]).arg(pid.to_string()).creation_flags(0x0800_0000).status().await;
+    }
+    let _ = child.kill().await;
+    MediaError::Cancelled
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn free_name_never_reuses_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("song.mp3");
+        std::fs::write(&input, b"x").unwrap();
+        assert_eq!(free_name(&input, "m4a").unwrap(), dir.path().join("song.m4a"));
+        assert_eq!(free_name(&input, "mp3").unwrap(), dir.path().join("song (2).mp3"));
+        assert_eq!(free_name(&input, "mp3").unwrap(), dir.path().join("song (3).mp3"));
+        assert_eq!(std::fs::read(&input).unwrap(), b"x");
+    }
+
+    #[test]
+    fn only_web_urls() {
+        assert!(check_url("https://x/y").is_ok());
+        assert!(matches!(check_url("-o/etc/x"), Err(MediaError::Unsupported)));
+        assert!(matches!(check_url("file:///etc/passwd"), Err(MediaError::Unsupported)));
+    }
+
+    /// Real ffmpeg (must be installed): makes a clip, converts it twice, checks names and progress.
+    #[tokio::test]
+    #[ignore]
+    async fn real_ffmpeg_convert() {
+        let dir = tempfile::tempdir().unwrap();
+        let tools = Tools { dir: dir.path().join("tools") };
+        let ffmpeg = tools.ffmpeg().await.unwrap();
+        let clip = dir.path().join("clip.mp4");
+        let ok = Command::new(&ffmpeg)
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=30", "-f", "lavfi", "-i", "sine", "-t", "3", "-c:v", "libx264", "-c:a", "aac"])
+            .arg(&clip).status().await.unwrap().success();
+        assert!(ok);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let m4a = convert(&tools, &clip, AudioFormat::M4a, 192, tx.clone(), CancellationToken::new()).await.unwrap();
+        assert_eq!(m4a, dir.path().join("clip.m4a"));
+        let mp3 = convert(&tools, &clip, AudioFormat::Mp3, 128, tx.clone(), CancellationToken::new()).await.unwrap();
+        let mp3b = convert(&tools, &clip, AudioFormat::Mp3, 128, tx, CancellationToken::new()).await.unwrap();
+        assert_eq!((mp3, mp3b), (dir.path().join("clip.mp3"), dir.path().join("clip (2).mp3")));
+        assert!(std::fs::metadata(dir.path().join("clip (2).mp3")).unwrap().len() > 1000);
+        let mut got_total = false;
+        while let Ok(MediaEvent::Progress { total, .. }) = rx.try_recv() {
+            got_total |= total == Some(3000);
+        }
+        assert!(got_total);
+    }
 }
