@@ -15,6 +15,7 @@
     "windows": [
       {
         "label": "main",
+        "dragDropEnabled": false,
         "title": "Download Manager",
         "url": "index.html",
         "width": 1280,

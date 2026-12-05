@@ -1,0 +1,153 @@
+/* Direction A "Glass Calm" tokens, taken from the renderVals() of docs/design/mockups/*.dc.html.
+   Accent-derived variables (--acc, --acc-ink, --on-acc, --acc-sel...) are set at runtime from Settings.ui
+   by lib/theme.ts. Components use these semantic names only. */
+
+:root {
+  --font: 'Geist Sans', 'Segoe UI Variable Text', system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+  --ts: 1; /* text size scale = textSize / 13 */
+  --f9: calc(9.5px * var(--ts));
+  --f10: calc(10px * var(--ts));
+  --f11: calc(11px * var(--ts));
+  --f115: calc(11.5px * var(--ts));
+  --f12: calc(12px * var(--ts));
+  --f125: calc(12.5px * var(--ts));
+  --f13: calc(13px * var(--ts));
+  --f14: calc(14px * var(--ts));
+  --f15: calc(15px * var(--ts));
+  --f16: calc(16px * var(--ts));
+  --f17: calc(17px * var(--ts));
+  --f18: calc(18px * var(--ts));
+  --f20: calc(20px * var(--ts));
+  --f24: calc(24px * var(--ts));
+
+  --acc: #6f8dff;
+  --acc-2: #2fcbe6; /* second stop of every accent gradient */
+  --acc-ink: #6f8dff;
+  --on-acc: #0b0d14;
+  --acc-btn: #6f8dff;
+  --acc-sel: rgba(111, 141, 255, 0.16);
+  --acc-hl: rgba(111, 141, 255, 0.22);
+  --acc-ring: rgba(111, 141, 255, 0.25);
+  --acc-fill-a: rgba(111, 141, 255, 0.02);
+  --acc-fill-b: rgba(111, 141, 255, 0.09);
+  --acc-38: rgba(111, 141, 255, 0.38);
+  --acc-grad: linear-gradient(90deg, var(--acc), var(--acc-2));
+
+  --row-h: 54px;
+  --motion: 0.25s;
+
+  /* file-band colours (same in both themes) */
+  --band-video: #7c5cff;
+  --band-music: #e0458f;
+  --band-docs: #2f74e8;
+  --band-zip: #d08a0b;
+  --band-app: #16a374;
+  --band-other: #6b7385;
+
+  --traffic-red: #ff5f57;
+  --traffic-yellow: #febc2e;
+  --traffic-green: #28c840;
+}
+
+/* ---------- dark (Obsidian) ---------- */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #07080b;
+  --ink: #eef0f6;
+  --ink2: #b3b9c7;
+  --ink3: #8b93a5;
+  --sheet: #0d0e13;
+  --raised: #13141b;
+  --well: #1c1e27;
+  --card: rgba(255, 255, 255, 0.04);
+  --field: rgba(0, 0, 0, 0.3);
+  --btn: rgba(255, 255, 255, 0.06);
+  --seg-on: #2a2d3a;
+  --line: rgba(255, 255, 255, 0.07);
+  --line2: rgba(255, 255, 255, 0.12);
+  --ok: #43d68a;
+  --ok-bar: rgba(67, 214, 138, 0.45);
+  --warn: #f4b648;
+  --warn-bg: rgba(244, 182, 72, 0.1);
+  --warn-line: rgba(244, 182, 72, 0.32);
+  --bad: #ff7272;
+  --island: #f1f3f8;
+  --island-ink: #0e1118;
+  --island-ink2: #59627a;
+  --island-track: #d5d9e3;
+  --scrim: rgba(4, 5, 8, 0.45);
+  --menu-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --ambient: radial-gradient(520px 420px at 6% 12%, rgba(139, 123, 255, 0.42), transparent 70%),
+    radial-gradient(460px 380px at 12% 88%, rgba(46, 203, 230, 0.3), transparent 70%),
+    radial-gradient(700px 500px at 92% -10%, rgba(70, 120, 255, 0.16), transparent 70%);
+  --ambient-dialog: radial-gradient(420px 360px at 0% 0%, rgba(139, 123, 255, 0.55), transparent 70%),
+    radial-gradient(420px 360px at 100% 100%, rgba(46, 203, 230, 0.4), transparent 70%),
+    radial-gradient(360px 300px at 90% 10%, rgba(70, 120, 255, 0.25), transparent 70%);
+  --t-video: #bba2ff;
+  --t-music: #f472b6;
+  --t-docs: #60a5fa;
+  --t-zip: #fbbf24;
+  --t-app: #34d399;
+  --t-other: #8b93a5;
+  --spec-1: #8b7bff; --spec-2: #6a8cff; --spec-3: #46a8ff; --spec-4: #2fcbe6;
+  --spec-5: #2ed3a9; --spec-6: #7ad66a; --spec-7: #f2c14e; --spec-8: #ff7f8f;
+}
+
+/* ---------- light (Porcelain) ---------- */
+[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #e4e7ee;
+  --ink: #1b2030;
+  --ink2: #4c5568;
+  --ink3: #5f6779;
+  --sheet: #fbfbfd;
+  --raised: #f3f5f9;
+  --well: #e6e9f0;
+  --card: rgba(255, 255, 255, 0.55);
+  --field: rgba(255, 255, 255, 0.75);
+  --btn: rgba(255, 255, 255, 0.7);
+  --seg-on: #ffffff;
+  --line: rgba(20, 28, 48, 0.08);
+  --line2: rgba(20, 28, 48, 0.13);
+  --ok: #0f8a4e;
+  --ok-bar: rgba(15, 138, 78, 0.45);
+  --warn: #8a5000;
+  --warn-bg: rgba(178, 106, 0, 0.1);
+  --warn-line: rgba(178, 106, 0, 0.3);
+  --bad: #c9262c;
+  --island: #1b2030;
+  --island-ink: #f3f5fa;
+  --island-ink2: #a9b1c4;
+  --island-track: #3a4256;
+  --scrim: rgba(20, 28, 48, 0.25);
+  --menu-shadow: 0 24px 60px -18px rgba(20, 28, 48, 0.35), 0 2px 6px rgba(20, 28, 48, 0.12);
+  --ambient: radial-gradient(520px 420px at 6% 12%, rgba(122, 104, 245, 0.38), transparent 70%),
+    radial-gradient(460px 380px at 12% 88%, rgba(18, 172, 208, 0.3), transparent 70%),
+    radial-gradient(700px 500px at 92% -10%, rgba(61, 107, 255, 0.14), transparent 70%);
+  --ambient-dialog: radial-gradient(420px 360px at 0% 0%, rgba(122, 104, 245, 0.45), transparent 70%),
+    radial-gradient(420px 360px at 100% 100%, rgba(18, 172, 208, 0.38), transparent 70%),
+    radial-gradient(360px 300px at 90% 10%, rgba(61, 107, 255, 0.2), transparent 70%);
+  --t-video: #6b3fe0;
+  --t-music: #db2777;
+  --t-docs: #2563eb;
+  --t-zip: #a06b00;
+  --t-app: #059669;
+  --t-other: #5f6779;
+  --spec-1: #7a68f5; --spec-2: #5277f5; --spec-3: #2a8ff0; --spec-4: #12acd0;
+  --spec-5: #10b48d; --spec-6: #4cb43c; --spec-7: #e0a21c; --spec-8: #f05d72;
+}
+
+[data-density='compact'] {
+  --row-h: 32px;
+}
+
+[data-motion='reduced'] {
+  --motion: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0s;
+  }
+}

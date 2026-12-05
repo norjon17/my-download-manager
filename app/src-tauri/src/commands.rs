@@ -217,6 +217,8 @@ pub fn show_window(app: &AppHandle, label: &str, route: &str) -> tauri::Result<(
         .title("Download Manager")
         .inner_size(w, h)
         .decorations(false)
+        // The UI handles HTML5 drops itself (links onto the main window and the dropzone).
+        .disable_drag_drop_handler()
         .focused(true);
     match label {
         "mini" => b.always_on_top(true).resizable(false),
