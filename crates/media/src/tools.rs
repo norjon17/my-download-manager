@@ -56,25 +56,30 @@ fn ffmpeg_windows_asset() -> Option<(&'static str, &'static str)> {
 static INSTALL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 impl Tools {
-    /// Path to yt-dlp: PATH first, else `dir`, else download a pinned release and verify it.
+    /// Path to yt-dlp: only the pinned, hash-checked build in `dir` (downloaded when missing or
+    /// stale). Distro copies on PATH can be years old with known holes (CVE-2024-38519), so PATH
+    /// is used only on platforms we have no pinned build for.
     pub async fn yt_dlp(&self) -> Result<PathBuf, MediaError> {
-        if let Some(p) = self.find("yt-dlp") {
-            return Ok(p);
+        let Some((asset, sha)) = yt_dlp_asset() else {
+            return self.find("yt-dlp").ok_or_else(|| {
+                MediaError::MissingTool(format!(
+                    "no yt-dlp build for this platform; put yt-dlp in {}",
+                    self.dir.display()
+                ))
+            });
+        };
+        let local = self.dir.join(exe("yt-dlp"));
+        if file_sha_is(&local, sha).await {
+            return Ok(local);
         }
         let _guard = INSTALL.lock().await;
-        if let Some(p) = self.find("yt-dlp") {
-            return Ok(p); // another job installed it while we waited
+        if file_sha_is(&local, sha).await {
+            return Ok(local); // another job installed it while we waited
         }
-        let (asset, sha) = yt_dlp_asset().ok_or_else(|| {
-            MediaError::MissingTool(format!(
-                "no yt-dlp build for this platform; put yt-dlp in {}",
-                self.dir.display()
-            ))
-        })?;
         let url =
             format!("https://github.com/yt-dlp/yt-dlp/releases/download/{YT_DLP_VERSION}/{asset}");
         let bytes = fetch_verified(&url, sha).await?;
-        install(&bytes, &self.dir.join(exe("yt-dlp"))).await
+        install(&bytes, &local).await
     }
 
     /// Path to ffmpeg, same rules. Downloaded only on Windows; macOS/Linux users install it from their package manager.
@@ -111,8 +116,13 @@ impl Tools {
 
     fn find(&self, name: &str) -> Option<PathBuf> {
         let file = exe(name);
+        // Empty or relative PATH entries would resolve against the current folder.
         let path = std::env::var_os("PATH")
-            .map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+            .map(|p| {
+                std::env::split_paths(&p)
+                    .filter(|d| d.is_absolute())
+                    .collect::<Vec<_>>()
+            })
             .unwrap_or_default();
         // GUI apps started from Finder don't get Homebrew's PATH
         let brew: &[&str] = if cfg!(target_os = "macos") {
@@ -141,6 +151,12 @@ fn exe(name: &str) -> String {
     } else {
         name.to_string()
     }
+}
+
+async fn file_sha_is(path: &Path, sha256: &str) -> bool {
+    tokio::fs::read(path)
+        .await
+        .is_ok_and(|b| hex::encode(Sha256::digest(&b)) == sha256)
 }
 
 async fn fetch_verified(url: &str, sha256: &str) -> Result<Vec<u8>, MediaError> {

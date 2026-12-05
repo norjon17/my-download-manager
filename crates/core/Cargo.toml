@@ -18,6 +18,7 @@ rusqlite.workspace = true
 axum.workspace = true
 rand.workspace = true
 hex.workspace = true
+sha2.workspace = true
 url.workspace = true
 percent-encoding.workspace = true
 # Local wall-clock time for queue schedules (std has no time zones).

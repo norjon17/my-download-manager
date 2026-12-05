@@ -206,6 +206,18 @@ pub async fn download(
     })
     .await?;
     match file {
+        // The path comes from yt-dlp's merged output; never hand back (and later delete) a
+        // file outside the folder we asked for.
+        Some(f)
+            if status.success()
+                && (!f.starts_with(out_dir)
+                    || f.components().any(|c| c == std::path::Component::ParentDir)) =>
+        {
+            Err(MediaError::Failed(format!(
+                "yt-dlp reported a file outside {}",
+                out_dir.display()
+            )))
+        }
         Some(f) if status.success() => Ok(f),
         _ if !status.success() => Err(parse::friendly_error(&Vec::from(log).join("\n"))),
         _ => Err(MediaError::Failed(

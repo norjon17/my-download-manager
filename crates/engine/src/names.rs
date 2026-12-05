@@ -7,15 +7,21 @@ use std::path::{Path, PathBuf};
 use percent_encoding::percent_decode_str;
 
 const MAX_BYTES: usize = 200;
-const RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+const RESERVED: [&str; 30] = [
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5",
+    "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5",
+    "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
 ];
+
+/// Bidi controls let `invoice\u{202E}fdp.exe` display as `invoiceexe.pdf`.
+fn is_bidi(c: char) -> bool {
+    matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
 
 pub fn sanitize_file_name(name: &str) -> String {
     let s: String = name
         .chars()
-        .filter(|c| !c.is_control() && !r#"/\:*?"<>|"#.contains(*c))
+        .filter(|c| !c.is_control() && !is_bidi(*c) && !r#"/\:*?"<>|"#.contains(*c))
         .collect();
     let mut s = s.trim_matches([' ', '.']).to_string();
     if s.len() > MAX_BYTES {
@@ -154,6 +160,12 @@ mod tests {
         assert_eq!(sanitize_file_name("tab\there\n.bin"), "tabhere.bin");
         assert_eq!(sanitize_file_name("CON"), "_CON");
         assert_eq!(sanitize_file_name("com1.txt"), "_com1.txt");
+        assert_eq!(
+            sanitize_file_name("invoice\u{202E}fdp.exe"),
+            "invoicefdp.exe"
+        );
+        assert_eq!(sanitize_file_name("CONOUT$"), "_CONOUT$");
+        assert_eq!(sanitize_file_name("lpt².log"), "_lpt².log");
         assert_eq!(sanitize_file_name("console.txt"), "console.txt");
         assert_eq!(sanitize_file_name(""), "download");
         assert_eq!(sanitize_file_name("../.."), "download");

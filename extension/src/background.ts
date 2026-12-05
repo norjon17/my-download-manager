@@ -158,13 +158,17 @@ api.contextMenus.onClicked.addListener((info, tab) => {
         .catch(() => []);
       const urls = (Array.isArray(links) ? links : []).filter(isWebUrl).slice(0, MAX_LINKS);
       if (!urls.length) return flagError(tab.id, 'no links found on this page');
+      // The page picks these links, so only same-origin ones get cookies; otherwise a hostile page
+      // could make us send another site's SameSite=Strict cookies (CSRF via GET).
+      // shortcut: same-origin is stricter than same-site (CDN subdomains lose cookies); use a PSL if users hit it.
       // shortcut: one cookie lookup per origin, not per path; fine for "all links" lists.
+      const pageOrigin = isWebUrl(page) ? new URL(page).origin : undefined;
       const jar = new Map<string, Promise<string | undefined>>();
       const items = await Promise.all(
         urls.map(async (url) => {
           const origin = new URL(url).origin;
-          if (!jar.has(origin)) jar.set(origin, cookiesFor(url, storeId));
-          const cookie = await jar.get(origin);
+          if (origin === pageOrigin && !jar.has(origin)) jar.set(origin, cookiesFor(url, storeId));
+          const cookie = origin === pageOrigin ? await jar.get(origin) : undefined;
           return captureItem({ url, referrer: page, ...(cookie ? { cookie } : {}), userAgent: navigator.userAgent });
         }),
       );

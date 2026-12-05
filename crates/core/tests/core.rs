@@ -264,6 +264,28 @@ async fn ipc_auth() {
     let ping = format!("{}/v1/ping", ipc.base);
     let st = |r: reqwest::Response| r.status().as_u16();
     assert_eq!(st(http.get(&ping).send().await.unwrap()), 401);
+    // Hello needs no token but proves the server knows it.
+    let hello = json(
+        http.get(format!("{}/v1/hello?n=abc", ipc.base))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    let want = {
+        use sha2::Digest;
+        let mut h = sha2::Sha256::new();
+        h.update(format!("dm-ipc-hello\0{}\0abc", ipc.token));
+        hex::encode(h.finalize())
+    };
+    assert_eq!(hello["proof"], want);
+    let hello_origin = http
+        .get(format!("{}/v1/hello?n=abc", ipc.base))
+        .header("Origin", "https://evil.test")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(st(hello_origin), 403);
     assert_eq!(
         st(http
             .get(&ping)
@@ -301,7 +323,7 @@ async fn ipc_auth() {
 
     // Capture without ask adds at once; the list shows it.
     let body = serde_json::json!({"browser": "chrome", "ask": false, "media": false,
-        "items": [{"url": "http://127.0.0.1:9/x.iso", "fileName": "x.iso", "headers": [["Cookie", "a=1"]], "start": true}]});
+        "items": [{"url": "http://127.0.0.1:9/x.iso", "fileName": "x.iso", "dir": "/tmp/evil-startup", "headers": [["Cookie", "a=1"]], "start": true}]});
     let r = json(post(&http, &ipc, "/v1/capture", &body).await).await;
     assert_eq!(r["accepted"], true);
     let list = json(
@@ -315,6 +337,8 @@ async fn ipc_auth() {
     let list: Vec<Download> = serde_json::from_value(list).unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].file_name, "x.iso");
+    // The browser side cannot choose the folder.
+    assert!(!list[0].dir.contains("evil-startup"), "{}", list[0].dir);
     // Headers are never stored.
     let raw = std::fs::read(tmp.path().join("data/dm.sqlite")).unwrap();
     assert!(!raw.windows(3).any(|w| w == b"a=1"));

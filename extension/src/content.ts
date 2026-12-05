@@ -12,7 +12,8 @@ const send = (msg: object): Promise<unknown> => {
 };
 
 // Alt+click leaves the next download to the browser (e.g. sites behind bot checks).
-document.addEventListener('click', (e) => e.altKey && void send({ type: 'alt' }).catch(() => {}), true);
+// isTrusted: a page must not be able to opt itself out of capture with synthetic clicks.
+document.addEventListener('click', (e) => e.isTrusted && e.altKey && void send({ type: 'alt' }).catch(() => {}), true);
 
 api.runtime.onMessage.addListener((msg: { type?: string; selection?: boolean }, _sender, reply) => {
   if (msg?.type !== 'links') return false;

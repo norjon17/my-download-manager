@@ -1,6 +1,8 @@
 //! Loopback IPC for the browser native host (docs/plan/CONTRACTS.md, "Loopback IPC").
 //! 127.0.0.1 on a random port; every request needs the bearer token from `ipc.json`, the exact
 //! `Host`, and no `Origin` (browsers always send one, so web pages cannot drive the app).
+//! `/v1/hello` is the one route without the token: the host calls it first so a process that
+//! grabbed a stale port from `ipc.json` never receives the token or cookies.
 
 use std::io::Write;
 use std::path::Path;
@@ -14,6 +16,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
 use crate::{AddRequest, Core, Result};
@@ -52,6 +55,7 @@ pub(crate) async fn start(core: Arc<Core>, data_dir: &Path, stop: CancellationTo
             "/v1/ping",
             get(|| async { Json(json!({"app": "dm", "version": env!("CARGO_PKG_VERSION")})) }),
         )
+        .route("/v1/hello", get(hello))
         .route("/v1/capture", post(capture))
         .route("/v1/downloads", get(downloads))
         .layer(middleware::from_fn_with_state(state.clone(), guard))
@@ -78,6 +82,9 @@ async fn guard(State(s): State<Arc<Ipc>>, req: Request, next: Next) -> Response 
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if req.uri().path() == "/v1/hello" {
+        return next.run(req).await;
+    }
     let token = h
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -86,6 +93,36 @@ async fn guard(State(s): State<Arc<Ipc>>, req: Request, next: Next) -> Response 
         return StatusCode::UNAUTHORIZED.into_response();
     }
     next.run(req).await
+}
+
+#[derive(Deserialize)]
+struct Hello {
+    n: String,
+}
+
+/// Proves this server knows the token without revealing it (fresh nonce per call).
+async fn hello(
+    State(s): State<Arc<Ipc>>,
+    axum::extract::Query(q): axum::extract::Query<Hello>,
+) -> Response {
+    if q.n.is_empty() || q.n.len() > 128 {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    Json(json!({"proof": proof(&s.token, &q.n)})).into_response()
+}
+
+/// `hex(sha256("dm-ipc-hello\0" ‖ token ‖ "\0" ‖ nonce))`. Must match `dm_native_host`.
+pub fn proof(token: &str, nonce: &str) -> String {
+    let mut h = Sha256::new();
+    for part in [
+        &b"dm-ipc-hello\0"[..],
+        token.as_bytes(),
+        b"\0",
+        nonce.as_bytes(),
+    ] {
+        h.update(part);
+    }
+    hex::encode(h.finalize())
 }
 
 async fn capture(State(s): State<Arc<Ipc>>, Json(body): Json<CaptureBody>) -> Json<Value> {
@@ -125,6 +162,13 @@ fn write_info(dir: &Path, port: u16, token: &str) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn proof_known_answer() {
+        // Same vector as dm_native_host's test.
+        assert_eq!(super::proof("tok", "abc"), PROOF_TOK_ABC);
+    }
+    const PROOF_TOK_ABC: &str = "7d5e94727d49e80bdde44a290dbeade793eead37b99862a772e6019d8a2c1141";
+
     #[test]
     fn ct_eq_works() {
         assert!(super::ct_eq(b"abc", b"abc"));

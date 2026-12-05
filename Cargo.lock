@@ -1040,6 +1040,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -1091,9 +1092,12 @@ name = "dm-native-host"
 version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
+ "hex",
+ "rand 0.9.5",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
 ]

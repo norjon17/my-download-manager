@@ -169,3 +169,47 @@ pub fn finalize(part: &Path, dest: &Path) -> std::io::Result<PathBuf> {
 pub fn sanitize_file_name(name: &str) -> String {
     names::sanitize_file_name(name)
 }
+
+/// Tag a finished file as downloaded from the internet, as browsers do, so SmartScreen and
+/// Gatekeeper still check it before it runs. Best effort: file systems without support skip it.
+pub fn mark_from_internet(path: &Path, url: &str) {
+    #[cfg(windows)]
+    {
+        let ads = format!("{}:Zone.Identifier", path.display());
+        let _ = std::fs::write(
+            ads,
+            format!("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={url}\r\n"),
+        );
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let _ = std::process::Command::new("/usr/bin/xattr")
+            .args(["-w", "com.apple.quarantine"])
+            .arg(format!("0081;{secs:x};Download Manager;"))
+            .arg(path)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+    let _ = (path, url);
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod mark_tests {
+    #[test]
+    fn quarantine_xattr_is_set() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("a.exe");
+        std::fs::write(&f, b"x").unwrap();
+        super::mark_from_internet(&f, "https://x.test/a.exe");
+        let out = std::process::Command::new("/usr/bin/xattr")
+            .args(["-p", "com.apple.quarantine"])
+            .arg(&f)
+            .output()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&out.stdout).starts_with("0081;"));
+    }
+}

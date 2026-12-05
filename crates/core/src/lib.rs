@@ -152,6 +152,15 @@ impl Core {
     pub async fn open(config: Config) -> Result<Arc<Core>> {
         std::fs::create_dir_all(&config.data_dir)
             .map_err(|e| CoreError::Other(format!("data folder: {e}")))?;
+        // History holds signed URLs and referrers; other local users must not read it.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(
+                &config.data_dir,
+                std::fs::Permissions::from_mode(0o700),
+            );
+        }
         let path = config.data_dir.join("dm.sqlite");
         let dl = config.download_dir.clone();
         let (store, settings) = blocking(move || {
@@ -654,7 +663,14 @@ impl Core {
     // ---- IPC ----
 
     /// `/v1/capture`: true = we took the download (the browser cancels its own).
-    pub(crate) async fn capture(&self, b: ipc::CaptureBody) -> bool {
+    pub(crate) async fn capture(&self, mut b: ipc::CaptureBody) -> bool {
+        // The browser side may only suggest what to fetch; where and how is the user's call.
+        for it in &mut b.items {
+            it.dir = None;
+            it.kind = None;
+            it.queue_id = None;
+            it.category = None;
+        }
         if b.items.is_empty() || !self.settings().await.is_ok_and(|s| s.browser_integration) {
             return false;
         }
@@ -1119,6 +1135,11 @@ impl Core {
             _ => false,
         };
         let done = matches!(outcome, Outcome::Done(_));
+        if let Outcome::Done(p) = &outcome
+            && !is_convert(d)
+        {
+            dm_engine::mark_from_internet(p, &d.url);
+        }
         let saved = if stop == Some(Stop::Remove) {
             None
         } else {
@@ -1226,11 +1247,23 @@ impl Core {
                 _ = stop.cancelled() => return,
             }
             let spawned = power_command(action)
-                .map(|(cmd, args)| std::process::Command::new(cmd).args(args).spawn());
+                .map(|(cmd, args)| std::process::Command::new(program(cmd)).args(args).spawn());
             if let Some(Err(e)) = spawned {
                 tracing::warn!("after-done action: {e}");
             }
         });
+    }
+}
+
+/// Windows searches the app's own folder before System32 (a planted `shutdown.exe` next to a
+/// portable build would run), so name System32 explicitly there.
+fn program(name: &str) -> std::path::PathBuf {
+    if cfg!(windows) {
+        std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into()))
+            .join("System32")
+            .join(format!("{name}.exe"))
+    } else {
+        name.into()
     }
 }
 

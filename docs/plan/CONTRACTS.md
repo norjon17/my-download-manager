@@ -49,8 +49,9 @@ HTTP/1.1 on `127.0.0.1:<random port>`. Every request must have:
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
+| GET | `/v1/hello?n=<nonce>` | – (no token; Host/Origin checks still apply) | `{"proof": hex(sha256("dm-ipc-hello\0" ‖ token ‖ "\0" ‖ nonce))}`. The host calls this first with a fresh random nonce and sends the token or any body only if the proof matches, so a process squatting a stale port from `ipc.json` learns nothing. |
 | GET | `/v1/ping` | – | `{"app":"dm","version":"0.1.0"}` |
-| POST | `/v1/capture` | `{"browser":"chrome","ask":true,"media":false,"items":[AddRequest…]}` | `{"accepted":bool}`. With `ask` the call waits (≤ 120 s) for the user's answer in the Capture dialog; timeout = `false`. Without `ask` items are added at once. |
+| POST | `/v1/capture` | `{"browser":"chrome","ask":true,"media":false,"items":[AddRequest…]}` | `{"accepted":bool}`. Core ignores `dir`, `kind`, `queueId` and `category` from this endpoint, and the native host always sends `ask: true`. With `ask` the call waits (≤ 120 s) for the user's answer in the Capture dialog; timeout = `false`. Without `ask` items are added at once. |
 | GET | `/v1/downloads` | – | `[Download…]` (for the extension popup) |
 
 ## Browser bridge

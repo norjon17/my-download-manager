@@ -137,7 +137,9 @@ fn registered_at(os: &str, home: &Path) -> Vec<&'static str> {
 
 /// Runs `reg.exe` without a console window; true on success.
 fn reg(args: &[&str]) -> io::Result<bool> {
-    let mut cmd = Command::new("reg");
+    // Absolute: Windows searches our own (possibly writable, portable) folder before System32.
+    let sys = std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into());
+    let mut cmd = Command::new(PathBuf::from(sys).join("System32").join("reg.exe"));
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

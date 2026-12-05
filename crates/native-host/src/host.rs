@@ -106,15 +106,14 @@ impl Host {
                 None => return err("bad item: needs an http(s) or ftp url"),
             }
         }
-        let ask = msg.get("ask").and_then(Value::as_bool).unwrap_or(true);
         let body = json!({
             "browser": msg.get("browser").and_then(Value::as_str).unwrap_or("unknown"),
-            "ask": ask,
+            // Always ask: any sideloaded extension can claim our public-key-derived ID.
+            "ask": true,
             "media": msg.get("media").and_then(Value::as_bool).unwrap_or(false),
             "items": clean,
         });
-        let timeout = if ask { ASK_TIMEOUT } else { SHORT_TIMEOUT };
-        match self.ipc("POST", "/v1/capture", Some(&body), timeout) {
+        match self.ipc("POST", "/v1/capture", Some(&body), ASK_TIMEOUT) {
             Ok(v) => {
                 json!({"ok": true, "accepted": v.get("accepted").and_then(Value::as_bool).unwrap_or(false)})
             }
@@ -182,13 +181,29 @@ impl Host {
             .build()
             .map_err(|e| IpcError::Other(e.to_string()))?;
         // reqwest sets Host: 127.0.0.1:<port> from the URL and never adds an Origin header.
-        let url = format!("http://127.0.0.1:{}{path}", info.port);
+        let base = format!("http://127.0.0.1:{}", info.port);
+        let token = info.token.trim();
+        // ipc.json can outlive the app; whoever holds that port now must prove it knows the
+        // token before we send the token or any cookies.
+        let nonce = hex::encode(rand::random::<[u8; 32]>());
+        let hello: Value = client
+            .get(format!("{base}/v1/hello?n={nonce}"))
+            .send()
+            .and_then(|r| r.error_for_status())
+            .and_then(|r| r.json())
+            .map_err(|e| IpcError::Unreachable(format!("app hello: {e}")))?;
+        if hello.get("proof").and_then(Value::as_str) != Some(&proof(token, &nonce)) {
+            return Err(IpcError::Unreachable(
+                "the app on that port is not ours".into(),
+            ));
+        }
+        let url = format!("{base}{path}");
         let mut req = if method == "POST" {
             client.post(url)
         } else {
             client.get(url)
         };
-        req = req.bearer_auth(info.token.trim());
+        req = req.bearer_auth(token);
         if let Some(b) = body {
             req = req.json(b);
         }
@@ -263,6 +278,21 @@ impl Host {
     }
 }
 
+/// `hex(sha256("dm-ipc-hello\0" ‖ token ‖ "\0" ‖ nonce))`. Must match `dm_core`'s ipc.rs.
+fn proof(token: &str, nonce: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    for part in [
+        &b"dm-ipc-hello\0"[..],
+        token.as_bytes(),
+        b"\0",
+        nonce.as_bytes(),
+    ] {
+        h.update(part);
+    }
+    hex::encode(h.finalize())
+}
+
 /// Keeps only the AddRequest fields the browser may set (never `dir`, `queueId`, …).
 fn clean_item(it: &Value) -> Option<Value> {
     let url = it.get("url")?.as_str()?;
@@ -306,6 +336,10 @@ mod tests {
 
     /// Tiny HTTP/1.1 responder standing in for the app's loopback IPC.
     fn fake_app(dir: &std::path::Path) -> Seen {
+        fake_app_with(dir, true)
+    }
+
+    fn fake_app_with(dir: &std::path::Path, honest: bool) -> Seen {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         std::fs::write(
@@ -343,6 +377,11 @@ mod tests {
                     .collect::<Vec<_>>()
                     .join(" ");
                 let answer = match target.as_str() {
+                    t if t.starts_with("GET /v1/hello?n=") => {
+                        let n = &t["GET /v1/hello?n=".len()..];
+                        let p = if honest { proof("tok", n) } else { "00".into() };
+                        json!({ "proof": p }).to_string()
+                    }
                     "GET /v1/ping" => r#"{"app":"dm","version":"0.1.0"}"#.to_string(),
                     "POST /v1/capture" => r#"{"accepted":true}"#.to_string(),
                     "GET /v1/downloads" => {
@@ -397,8 +436,12 @@ mod tests {
         assert!(rows[0].get("segments").is_none());
 
         let seen = seen.lock().unwrap();
-        for (_, headers, _) in seen.iter() {
-            assert!(headers.contains(&"authorization: bearer tok".to_string()));
+        for (target, headers, _) in seen.iter() {
+            let hello = target.starts_with("GET /v1/hello");
+            assert_eq!(
+                headers.contains(&"authorization: bearer tok".to_string()),
+                !hello
+            );
             assert!(headers.iter().all(|h| !h.starts_with("origin:")));
             assert!(headers.iter().any(|h| h.starts_with("host: 127.0.0.1:")));
         }
@@ -411,6 +454,32 @@ mod tests {
                  "headers": [["Cookie", "a=1"]], "start": true}
             ]})
         );
+    }
+
+    #[test]
+    fn proof_known_answer() {
+        // Same vector as dm_core's ipc.rs test.
+        assert_eq!(
+            proof("tok", "abc"),
+            "7d5e94727d49e80bdde44a290dbeade793eead37b99862a772e6019d8a2c1141"
+        );
+    }
+
+    #[test]
+    fn impostor_on_stale_port_gets_no_token_or_cookies() {
+        let t = tempfile::tempdir().unwrap();
+        let seen = fake_app_with(t.path(), false);
+        let h = host(t.path());
+        let msg = json!({"type": "capture", "items": [
+            {"url": "https://x.test/a.zip", "headers": [["Cookie", "secret=1"]]}
+        ]});
+        assert_eq!(h.handle(msg.to_string().as_bytes())["ok"], false);
+        assert_eq!(h.handle(br#"{"type":"ping"}"#)["app"], false);
+        for (target, headers, body) in seen.lock().unwrap().iter() {
+            assert!(target.starts_with("GET /v1/hello"), "{target}");
+            assert!(headers.iter().all(|h| !h.starts_with("authorization:")));
+            assert!(body.is_empty());
+        }
     }
 
     #[test]
