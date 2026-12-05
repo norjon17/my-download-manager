@@ -32,7 +32,7 @@ Each one maps 1:1 to a `Core` method; arguments and results are camelCase JSON, 
 `change_url {id, url}`, `set_download_limit {id, bytesPerSec}`, `set_connections {id, n}`,
 `get_settings`, `set_settings {settings}`, `list_queues`, `save_queue {queue}`,
 `start_queue {id}`, `stop_queue {id}`, `cancel_after_done`,
-`media_inspect {url}`, `convert_file {path, format, kbps}`, `answer_capture {requestId, accepted}`,
+`media_inspect {url, cookie?}`, `convert_file {path, format, kbps}`, `answer_capture {requestId, accepted}`,
 plus shell-only: `open_file {id}`, `show_in_folder {id}`, `open_window {label}` (`progress-<id>`,
 `mini`, `dropzone`, `settings`), `pick_folder`, `pick_files`, `read_clipboard`,
 `browser_status` → `{registered: bool, browsers: string[]}`, `repair_browser`.

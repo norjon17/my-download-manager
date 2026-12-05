@@ -2,7 +2,7 @@
 
 An IDM-class download manager for **Windows 10 21H2+, macOS 12+ and Linux (Ubuntu 22.04+)**. It has one unified liquid-glass design across all three.
 
-Status: **planning and design, Phase 0.** There is no app code yet.
+Status: **Phases 1–6 built; Phase 7 (hardening and release) in progress.** Run `npm install` then `npm run dev`. See [CLAUDE.md](CLAUDE.md).
 
 | Topic | Document |
 |---|---|

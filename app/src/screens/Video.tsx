@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { AudioFormat, CaptureRequest, Container, Id, MediaChoice, MediaInfo } from '../api/types';
-import { Chips, FileIcon, Segmented, TrafficLights, WinControls } from '../components/ui';
+import { Chips, FileIcon, Segmented, TrafficLights, WinControls, rovingKeys } from '../components/ui';
 import { Icon, P } from '../lib/icons';
 import { formatBytes, formatDuration, formatEta, hostOf, percent } from '../lib/format';
 import { extOf } from '../lib/status';
@@ -36,14 +36,18 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
   const [dir, setDir] = useState('');
   const converting = useDownloads((s) => (convertId != null ? s.items[convertId] : undefined));
 
-  useEffect(() => setDir(catDir(mode === 'audio' ? 'Music' : 'Video')), [mode, settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDir(catDir(mode === 'audio' ? 'Music' : 'Video')); }, [mode, settings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const inspect = async (u = url) => {
     if (!u.trim()) return;
     setLoading(true);
     setError('');
     try {
-      const i = await api.mediaInspect(u.trim());
+      // A captured page's own cookies let yt-dlp see videos behind a login.
+      const cookie = capture?.items
+        .find((x) => x.url === u.trim())
+        ?.headers?.find(([k]) => k.toLowerCase() === 'cookie')?.[1];
+      const i = await api.mediaInspect(u.trim(), cookie);
       setInfo(i);
       setQ(Math.max(0, i.formats.findIndex((f) => (f.height ?? 0) <= 1080)));
     } catch (e) {
@@ -109,7 +113,7 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
             {!capture && (
               <form className="row gap6" onSubmit={(e) => { e.preventDefault(); void inspect(); }}>
                 <label htmlFor="vid-url" className="sr-only">Page or video link</label>
-                <input id="vid-url" className="field mono grow min0" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} autoFocus />
+                <input id="vid-url" className="field mono grow min0" placeholder="https://…" value={url} aria-invalid={!!error} aria-describedby={error ? 'vid-err' : undefined} onChange={(e) => setUrl(e.target.value)} autoFocus />
                 <button className="btn sm" disabled={!url.trim() || loading}>{loading ? 'Checking…' : 'Inspect'}</button>
               </form>
             )}
@@ -119,7 +123,7 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
               {duration > 0 && <span className="thumb-dur mono">{formatDuration(duration)}</span>}
               {best && <span className="thumb-badge">{best}p available</span>}
             </div>
-            <div className="vid-title" aria-live="polite">{loading ? 'Asking yt-dlp…' : error ? <span className="tone-bad" role="alert">{error}</span> : info?.title ?? 'No video yet'}</div>
+            <div className="vid-title" aria-live="polite">{loading ? 'Asking yt-dlp…' : error ? <span id="vid-err" className="tone-bad" role="alert">{error}</span> : info?.title ?? 'No video yet'}</div>
             {info?.isLive && <p className="tone-warn f12">Live streams are not supported.</p>}
 
             {capture && capture.items.length > 0 && (
@@ -138,18 +142,18 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
           </section>
 
           <section aria-label="Options" className="vid-right">
-            <div role="tablist" aria-label="Mode" className="mode-tabs">
+            <div role="tablist" aria-label="Mode" className="mode-tabs" onKeyDown={rovingKeys}>
               {MODES.map(([m, label, d]) => (
-                <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}><Icon d={d} size={15} sw={1.9} />{label}</button>
+                <button key={m} role="tab" aria-selected={mode === m} tabIndex={mode === m ? 0 : -1} onClick={() => setMode(m)}><Icon d={d} size={15} sw={1.9} />{label}</button>
               ))}
             </div>
 
             {mode === 'video' && (
               <div className="col gap12">
                 <div className="label">QUALITY</div>
-                <div className="sheet-card" role="radiogroup" aria-label="Quality">
+                <div className="sheet-card" role="radiogroup" aria-label="Quality" onKeyDown={rovingKeys}>
                   {(info?.formats ?? []).map((f, i) => (
-                    <button key={f.selector + i} role="radio" aria-checked={q === i} className="qual-row" onClick={() => setQ(i)}>
+                    <button key={f.selector + i} role="radio" aria-checked={q === i} tabIndex={q === i ? 0 : -1} className="qual-row" onClick={() => setQ(i)}>
                       <span className="radio-dot" aria-hidden="true" />
                       <span className="w110 fw600">{f.label}</span>
                       {f.vcodec && <span className="codec">{f.vcodec}</span>}
@@ -213,12 +217,12 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
                   </div>
                 )}
                 {converting && (
-                  <div className="sheet-card pad-card" aria-live="polite">
+                  <div className="sheet-card pad-card">
                     <div className="row-between f12 mb6">
-                      <span className="tone-acc fw500">{converting.status === 'completed' ? 'Done' : 'Converting…'}</span>
+                      <span className="tone-acc fw500" role="status">{converting.status === 'completed' ? 'Done' : 'Converting…'}</span>
                       <span className="mono c3">{Math.floor(percent(converting.downloaded, converting.size))}% · {formatEta(converting.etaSecs)} left</span>
                     </div>
-                    <div className="bar"><span className="bar-in tone-acc" style={{ width: `${percent(converting.downloaded, converting.size)}%` }} /></div>
+                    <div className="bar" role="progressbar" aria-label="Conversion" aria-valuenow={Math.floor(percent(converting.downloaded, converting.size))}><span className="bar-in tone-acc" style={{ width: `${percent(converting.downloaded, converting.size)}%` }} /></div>
                   </div>
                 )}
               </div>
@@ -241,9 +245,10 @@ export function Video({ url: initialUrl, capture, tab, onClose }: { url?: string
             <span className="pop-wrap row gap10">
               <Icon d={P.playlist} color="var(--ink3)" />
               <span className="f125 c2">Playlist detected: {info.entries.length} videos{picked.size ? ` · ${picked.size} selected` : ''} —</span>
-              <button className="link-btn acc" aria-expanded={showList} onClick={() => setShowList(!showList)}>Select…</button>
+              <button className="link-btn acc" aria-expanded={showList} aria-controls="playlist" onClick={() => setShowList(!showList)}>Select…</button>
               {showList && (
-                <div className="menu glass-strong up playlist" role="group" aria-label="Playlist videos">
+                <div id="playlist" className="menu glass-strong up playlist" role="group" aria-label="Playlist videos"
+                  onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setShowList(false); document.querySelector<HTMLElement>('[aria-controls="playlist"]')?.focus(); } }}>
                   <button onClick={() => setPicked(picked.size === info.entries.length ? new Set() : new Set(info.entries.map((e) => e.url)))}>{picked.size === info.entries.length ? 'Select none' : 'Select all'}</button>
                   {info.entries.map((e) => (
                     <label key={e.url} className="check-row"><input type="checkbox" checked={picked.has(e.url)} onChange={() => { const n = new Set(picked); if (n.has(e.url)) n.delete(e.url); else n.add(e.url); setPicked(n); }} /><span className="ellipsis">{e.title}</span></label>

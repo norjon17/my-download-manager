@@ -18,9 +18,9 @@ An **IDM-class download manager** for Windows 10 21H2+/11, macOS 12+ and Linux (
 
 ## Current status
 
-- **Phase:** Phase 0, design sign-off. **No app code exists yet.**
-- **Rule:** the user said **"do not change code yet"**. Wait for an explicit go before scaffolding Phase 1 (foundations).
-- **Next step when told to go:** Phase 1 in [docs/plan/ROADMAP.md](docs/plan/ROADMAP.md). That means the Cargo and pnpm workspaces, CI on all three OSes, design tokens turned into CSS, a mock backend, the test server, and the fast-build setup.
+- **Phases 1–6 are built and committed** (engine, core + IPC, Tauri shell + React UI, extension + native host, media). Phase 7 hardening is in progress; Phase 8 is "later".
+- **Run it:** `npm install`, then `npm run dev` (Tauri) or `npm run ui` (UI only, on the mock backend in a browser). `cargo test --workspace` and `npm test` cover the Rust and TypeScript side. Seams between parts are in [docs/plan/CONTRACTS.md](docs/plan/CONTRACTS.md).
+- **Waiting on the user:** code-signing certificates, updater signing keys and a crash-report endpoint (Phase 7), and the GitHub remote.
 
 ## Workspace layout (must be the same on every machine)
 

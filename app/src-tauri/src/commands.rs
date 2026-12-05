@@ -99,8 +99,12 @@ pub async fn cancel_after_done(core: CoreState<'_>) -> Result<()> {
     core.cancel_after_done().await
 }
 #[tauri::command]
-pub async fn media_inspect(core: CoreState<'_>, url: String) -> Result<MediaInfo> {
-    core.media_inspect(&url).await
+pub async fn media_inspect(
+    core: CoreState<'_>,
+    url: String,
+    cookie: Option<String>,
+) -> Result<MediaInfo> {
+    core.media_inspect(&url, cookie.as_deref()).await
 }
 #[tauri::command]
 pub async fn convert_file(
@@ -219,6 +223,7 @@ pub fn show_window(app: &AppHandle, label: &str, route: &str) -> tauri::Result<(
         .decorations(false)
         // The UI handles HTML5 drops itself (links onto the main window and the dropzone).
         .disable_drag_drop_handler()
+        .zoom_hotkeys_enabled(true)
         .focused(true);
     match label {
         "mini" => b.always_on_top(true).resizable(false),

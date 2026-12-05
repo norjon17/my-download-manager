@@ -558,9 +558,14 @@ impl Core {
     }
 
     /// Video: inspect a page with yt-dlp (user action only).
-    pub async fn media_inspect(&self, url: &str) -> Result<dm_media::MediaInfo> {
+    /// `cookie`: the browser's Cookie header for this page (from a capture), never stored.
+    pub async fn media_inspect(
+        &self,
+        url: &str,
+        cookie: Option<&str>,
+    ) -> Result<dm_media::MediaInfo> {
         check_url(url)?;
-        Ok(dm_media::inspect(&self.tools, url, None).await?)
+        Ok(dm_media::inspect(&self.tools, url, cookie).await?)
     }
 
     /// Convert a local file; shows up as a download row with status Converting.

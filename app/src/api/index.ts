@@ -35,7 +35,7 @@ export const api = {
   startQueue: (id: Id) => call<void>('start_queue', { id }),
   stopQueue: (id: Id) => call<void>('stop_queue', { id }),
   cancelAfterDone: () => call<void>('cancel_after_done'),
-  mediaInspect: (url: string) => call<MediaInfo>('media_inspect', { url }),
+  mediaInspect: (url: string, cookie?: string) => call<MediaInfo>('media_inspect', { url, cookie: cookie ?? null }),
   convertFile: (path: string, format: AudioFormat, kbps: number) => call<Download>('convert_file', { path, format, kbps }),
   answerCapture: (requestId: string, accepted: boolean) => call<void>('answer_capture', { requestId, accepted }),
   /** The pending capture a capture-<id> / video window was opened for (null once answered). */
