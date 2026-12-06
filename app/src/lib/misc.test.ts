@@ -93,3 +93,13 @@ describe('paths', () => {
     expect(samePath('D:\\Video', 'C:\\Video')).toBe(false);
   });
 });
+
+describe('YouTube links', () => {
+  it('sends video pages to the Video dialog and leaves the rest alone', async () => {
+    const { isYouTube } = await import('./links');
+    for (const u of ['https://www.youtube.com/watch?v=jNQXAC9IVRw', 'https://youtu.be/jNQXAC9IVRw', 'https://m.youtube.com/shorts/abc', 'https://music.youtube.com/watch?v=x', 'https://youtube.com/playlist?list=PL1', 'https://www.youtube.com/live/abc'])
+      expect(isYouTube(u), u).toBe(true);
+    for (const u of ['https://www.youtube.com/', 'https://youtu.be/', 'https://notyoutube.com/watch?v=x', 'https://youtube.com.evil.example/watch?v=x', 'ftp://youtube.com/watch', 'not a url', 'https://example.org/a.zip'])
+      expect(isYouTube(u), u).toBe(false);
+  });
+});

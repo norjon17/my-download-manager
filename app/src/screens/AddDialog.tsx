@@ -4,7 +4,7 @@ import type { CaptureRequest, ProbeInfo } from '../api/types';
 import { FileIcon, TrafficLights, WinControls, rovingKeys } from '../components/ui';
 import { Icon, P } from '../lib/icons';
 import { formatAdded, formatBytes, hostOf } from '../lib/format';
-import { looksLikeUrl } from '../lib/links';
+import { isYouTube, looksLikeUrl } from '../lib/links';
 import { samePath, splitPath } from '../lib/paths';
 import { typeKey } from '../lib/status';
 import { useApp } from '../store/app';
@@ -21,7 +21,7 @@ export function renamed(name: string, taken: (n: string) => boolean): string {
 
 /** Capture dialog ("Download file info") and New download: same form, fed by probe_url. */
 export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string; capture?: CaptureRequest; onClose: (accepted: boolean) => void }) {
-  const { settings, queues, saveSettings } = useApp();
+  const { settings, queues, saveSettings, set } = useApp();
   const items = useDownloads((s) => s.items);
   const first = capture?.items[0];
   const [url, setUrl] = useState(first?.url ?? initialUrl ?? '');
@@ -49,6 +49,8 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
     if (!url.trim()) return;
     setProbing(true);
     const t = setTimeout(() => {
+      // Same as a YouTube capture from the browser: pick Video or MP3 in the Video dialog.
+      if (!capture && isYouTube(url)) return set({ overlay: { kind: 'video', url: url.trim() } });
       api.probeUrl(url.trim()).then(
         (p) => {
           setProbe(p);
@@ -63,7 +65,7 @@ export function AddDialog({ url: initialUrl, capture, onClose }: { url?: string;
       );
     }, capture ? 0 : 400);
     return () => clearTimeout(t);
-  }, [url, capture, first]);
+  }, [url, capture, first, set]);
 
   const cats = settings?.categories ?? [];
   const catDir = (name: string) => cats.find((c) => c.name === name)?.dir ?? settings?.downloadDir ?? '';

@@ -14,6 +14,19 @@ export function extractUrls(text: string): string[] {
   return [...out];
 }
 
+/** A YouTube video, short, live or playlist page: it opens the Video dialog instead of a plain download. */
+export function isYouTube(s: string): boolean {
+  try {
+    const u = new URL(s.trim());
+    const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+    if (!/^https?:$/.test(u.protocol)) return false;
+    if (host === 'youtu.be') return u.pathname.length > 1;
+    return host === 'youtube.com' && /^\/(watch|shorts\/|live\/|playlist|embed\/)/.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
 export const looksLikeUrl = (s: string) => extractUrls(s.trim()).length === 1 && /^\S+$/.test(s.trim());
 
 /** Links from a DataTransfer: uri-list and plain text first; page HTML (which can hide links) only when neither exists. */

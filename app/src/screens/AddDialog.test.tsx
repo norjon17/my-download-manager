@@ -32,4 +32,16 @@ describe('AddDialog (mock backend)', () => {
     add.mockRestore();
     stop();
   });
+
+  it('hands a YouTube link to the Video dialog instead of probing it', async () => {
+    const stop = boot();
+    const probe = vi.spyOn(api, 'probeUrl');
+    render(<AddDialog onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://youtu.be/jNQXAC9IVRw' } });
+    await settle(500);
+    expect(useApp.getState().overlay).toEqual({ kind: 'video', url: 'https://youtu.be/jNQXAC9IVRw' });
+    expect(probe).not.toHaveBeenCalled();
+    probe.mockRestore();
+    stop();
+  });
 });
